@@ -923,9 +923,8 @@ function kiTerminAnwenden(v) {
   const treffer = state.events.filter((e) => e.name === v.modul && !e.cancelled && e.date >= v.von && e.date <= v.bis);
   if (!treffer.length) return false;
   const vorlage = treffer[0];
-  const wd = parseIso(vorlage.date).getDay();
   state.events.forEach((x) => {
-    if (x.name === vorlage.name && x.start === vorlage.start && x.end === vorlage.end && x.date >= v.von && x.date <= v.bis && parseIso(x.date).getDay() === wd) x.cancelled = true;
+    if (x.name === v.modul && x.date >= v.von && x.date <= v.bis) x.cancelled = true;
   });
   if (v.ersatz_datum) {
     const start = v.ersatz_uhrzeit ? toMin(v.ersatz_uhrzeit) : vorlage.start;
@@ -937,10 +936,8 @@ function kiTerminAnwenden(v) {
 function kiTerminWiederherstellen(v) {
   const treffer = state.events.filter((e) => e.name === v.modul && e.cancelled && e.date >= v.von && e.date <= v.bis);
   if (!treffer.length) return false;
-  const wd = parseIso(treffer[0].date).getDay();
-  const vorlage = treffer[0];
   state.events.forEach((x) => {
-    if (x.name === vorlage.name && x.start === vorlage.start && x.end === vorlage.end && x.cancelled && x.date >= v.von && x.date <= v.bis && parseIso(x.date).getDay() === wd) x.cancelled = false;
+    if (x.name === v.modul && x.cancelled && x.date >= v.von && x.date <= v.bis) x.cancelled = false;
   });
   return true;
 }
@@ -1253,12 +1250,10 @@ document.addEventListener("submit", async (e) => {
       let von = data.von || ev.date;
       let bis = data.bis || von;
       if (bis < von) [von, bis] = [bis, von];
-      const wd = parseIso(ev.date).getDay();
       const cancel = data.mode !== "restore";
       state.events.forEach((x) => {
-        if (x.name !== ev.name || x.start !== ev.start || x.end !== ev.end) return;
+        if (x.name !== ev.name) return;
         if (x.date < von || x.date > bis) return;
-        if (parseIso(x.date).getDay() !== wd) return;
         x.cancelled = cancel;
       });
       if (cancel && DATUM_OK.test(data.ersatz_datum || "")) {

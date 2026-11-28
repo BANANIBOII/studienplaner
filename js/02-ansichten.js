@@ -590,13 +590,22 @@ function dayColumn(k, label, wide, today, noNav = false, chips = "") {
       now = `<div class="nowline" style="top:${mpx(m - START_MIN)};${plan.now ? `background:${plan.now};` : ""}"></div>`;
     }
   }
+  // Vergangene Zeit wird leicht überblendet: ganze Tage davor, heute bis zur Jetzt-Linie
+  let veil = "";
+  const heuteK = iso(today);
+  if (k < heuteK) veil = `<div class="past-veil"></div>`;
+  else if (isToday) {
+    const t = new Date();
+    const m = t.getHours() * 60 + t.getMinutes();
+    if (m >= START_MIN) veil = `<div class="past-veil" style="height:${mpx(Math.min(m, END_MIN) - START_MIN)}"></div>`;
+  }
   const gridStyle = ` style="height:${mpx(END_MIN - START_MIN)};${plan.grid ? `background-color:${plan.grid};` : ""}"`;
   const headAct = noNav ? "" : (wide ? "toweek" : "dayopen");
   const marks = ui.tab === "stundenplan" ? marksHTML() : "";
   return `<div class="daycol${wide ? " wide" : ""}">
     <div class="dayhead ${isToday ? "today" : ""}" data-act="${headAct}" data-d="${k}" style="${dayTintStyle(k)}">${label}</div>
     ${chips}
-    <div class="grid" data-date="${k}"${gridStyle}>${marks}${blocks}${now}</div></div>`;
+    <div class="grid" data-date="${k}"${gridStyle}>${veil}${marks}${blocks}${now}</div></div>`;
 }
 
 function viewPlan() {
@@ -853,7 +862,7 @@ function openCancelRange(id) {
         <div><label class="muted">Von</label><input type="date" name="von" required value="${ev.date}"></div>
         <div><label class="muted">Bis</label><input type="date" name="bis" required value="${bisDefault}"></div>
       </div>
-      <p class="muted" style="font-size:13px">Gilt für alle Termine dieser Vorlesung im Zeitraum (gleicher Wochentag und Uhrzeit).</p>
+      <p class="muted" style="font-size:13px">Gilt für alle Termine dieser Vorlesung im Zeitraum, an jedem Wochentag.</p>
       <label class="muted" style="margin-top:8px">Ersatztermin (optional, nur bei „Fällt aus“)</label>
       <div class="grid2">
         <div><input type="date" name="ersatz_datum"></div>

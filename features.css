@@ -1529,3 +1529,6 @@ html, body { touch-action: pan-x pan-y; }
 /* KI-Knopf: Punkt bei ungelesener Antwort */
 .ki-top { position: relative; }
 .ki-top.has-unread::after { content: ""; position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 2px var(--bg); }
+
+/* Stundenplan: vergangene Zeit leicht überblendet */
+.past-veil { position: absolute; left: 0; right: 0; top: 0; height: 100%; background: color-mix(in srgb, var(--text) 13%, transparent); pointer-events: none; z-index: 0; border-radius: 0; }
