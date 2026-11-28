@@ -421,6 +421,23 @@ document.addEventListener("click", async (e) => {
     case "dashmore": ui.dashMore = !ui.dashMore; render(); break;
     case "icsexport": exportICS(); break;
     case "reloadapp": location.reload(); break;
+    case "standnow": {
+      const before = readStands().slice(-1)[0];
+      storeStand("Manuell", true);
+      const after = readStands().slice(-1)[0];
+      showToast(!before || (after && after.t !== before.t) ? "Stand gesichert" : "Unverändert – keine neue Sicherung nötig");
+      render();
+      break;
+    }
+    case "swupdate": {
+      if (!("serviceWorker" in navigator)) { showToast("Service Worker nicht verfügbar"); break; }
+      try {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.update()));
+        showToast(regs.length ? "Nach Update gesucht" : "Noch kein Service Worker registriert");
+      } catch (_) { showToast("Update-Prüfung fehlgeschlagen"); }
+      break;
+    }
     case "pushcheck": ui.nfLog = undefined; checkPushState(); loadNotifyLog(); showToast("Prüfe Benachrichtigungen …"); break;
     case "standrestore": {
       if (!(await appConfirm("Diesen lokalen Stand wiederherstellen? Der jetzige Stand bleibt als Rückgängig-Schritt erhalten.", "Wiederherstellen"))) break;

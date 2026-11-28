@@ -244,6 +244,7 @@ function resolveSyncConflict(c, side) {
     render();
   }
 }
+function conflictCount() { return syncConflicts.length; }
 // Karte für die Diagnose-Seite
 function conflictSection() {
   const n = syncConflicts.length;

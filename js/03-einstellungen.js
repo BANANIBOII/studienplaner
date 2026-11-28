@@ -133,6 +133,15 @@ function settingsPages() {
     phoneToolsHTML(),
   ].join("");
 
+  // Diagnose: Abgleich, Konflikte, Speicher, App-Version an einer Stelle
+  if (ui.setPage === "diagnose" && diagCache === null && !diagCacheBusy) setTimeout(loadDiagCache, 0);
+  pages.diagnose = [
+    diagnoseSection(),
+    conflictSection(),
+    pushDiagHTML(),
+    appUpdateHTML(),
+  ].join("");
+
   // Daten & Cloud: Sicherung, Cloud, Papierkorb, Zurücksetzen
   pages.daten = [
     `<div class="card"><h3>Sicherung</h3>
@@ -144,7 +153,6 @@ function settingsPages() {
       <label class="muted" style="display:block;margin-top:14px">Backup wiederherstellen</label>
       <input type="file" accept=".json,application/json" data-change="import"></div>`,
     standSection(),
-    diagnoseSection(),
     `<div class="card"><h3>Cloud-Sync (Supabase)</h3>${cloudSection()}</div>`,
     trashSection(),
     `<div class="card"><h3>Alles zurücksetzen</h3>
@@ -169,24 +177,76 @@ function standSection() {
   </div>`;
 }
 
-// Übersicht und Selbsttest: Zahlen, Speicher, letzter Abgleich
+// Diagnose: welche Version läuft, welche Caches liegen auf dem Gerät.
+// Wird beim Öffnen der Seite nachgeladen, weil das Lesen der Caches kurz dauert.
+let diagCache = null, diagCacheBusy = false;
+function appVersion() {
+  const s = [...document.scripts].map((x) => x.src || "").find((x) => x.indexOf("01-kern.js") > -1);
+  const m = s && s.match(/[?&]v=(\d+)/);
+  return m ? "v" + m[1] : "unbekannt";
+}
+function localKB(prefix) {
+  let n = 0;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i) || "";
+      if (k.indexOf(prefix) !== 0) continue;
+      n += k.length + (localStorage.getItem(k) || "").length;
+    }
+  } catch (_) { return 0; }
+  return Math.round(n / 1024);
+}
+async function loadDiagCache() {
+  if (diagCacheBusy) return;
+  diagCacheBusy = true;
+  try {
+    const keys = "caches" in window ? await caches.keys() : [];
+    diagCache = keys.filter((k) => k.indexOf("studienplaner") === 0).sort().join(", ") || "keine";
+  } catch (_) { diagCache = "nicht lesbar"; }
+  diagCacheBusy = false;
+  if (ui.setPage === "diagnose") render();
+}
+
+// Übersicht und Selbsttest: Zahlen, Speicher, Abgleich, App-Version
 function diagnoseSection() {
   const info = typeof syncInfo === "function" ? syncInfo() : { at: 0, err: "", active: false };
   const noteCount = Object.values(state.modules).reduce((n, m) => n + (m.notes || []).length, 0);
   const topicCount = Object.values(state.modules).reduce((n, m) => n + (m.topics || []).length, 0);
   const kb = Math.max(1, Math.round(JSON.stringify(state).length / 1024));
   const at = info.at ? new Date(info.at).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "noch nicht";
+  const conflicts = typeof conflictCount === "function" ? conflictCount() : 0;
   return `<div class="card"><h3>Übersicht & Prüfung</h3>
     <div class="muted" style="line-height:1.7">
       ${state.events.length} Termine · ${state.todos.length} Aufgaben · ${Object.keys(state.modules).length} Module<br>
       ${noteCount} Protokoll-Einträge · ${topicCount} Themen · ${(state.trash || []).length} im Papierkorb<br>
-      Speicherbedarf: ${kb} KB · lokale Stände: ${readStands().length}<br>
-      Letzter Abgleich: <b>${at}</b>${info.err ? ` · <span style="color:#f87171">Fehler: ${esc(info.err)}</span>` : ""}
+      Speicher: App-Daten ${kb} KB · Gerätespeicher ${localKB("studienplaner")} KB · lokale Stände: ${readStands().length}<br>
+      Abgleich: <b>${info.active ? "angemeldet" : "nur dieses Gerät"}</b> · zuletzt <b>${at}</b><br>
+      Verbindung: <b>${navigator.onLine ? "online" : "offline"}</b> · Konflikte: <b>${conflicts ? conflicts + " offen" : "keine"}</b>
     </div>
+    ${info.err ? `<div class="push-warn" style="margin-top:10px"><b>Letzter Abgleich-Fehler:</b><div>${esc(info.err)}</div></div>` : ""}
     <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
       <button class="btn ghost" data-act="syncnow">Jetzt abgleichen</button>
+      <button class="btn ghost" data-act="standnow">Stand sichern</button>
       <button class="btn ghost" data-act="reloadapp">App neu laden</button>
     </div>
+  </div>`;
+}
+
+// App & Cache: welche Dateiversion geladen ist und ob der Service Worker sie steuert
+function appUpdateHTML() {
+  const sw = "serviceWorker" in navigator;
+  const ctrl = sw && !!navigator.serviceWorker.controller;
+  return `<div class="card"><h3>App & Cache</h3>
+    <div class="muted" style="line-height:1.7">
+      Dateiversion: <b>${appVersion()}</b><br>
+      Service Worker: <b>${!sw ? "nicht verfügbar" : ctrl ? "aktiv (steuert diese Seite)" : "registriert, steuert noch nicht"}</b><br>
+      Caches auf diesem Gerät: <b>${diagCache === null ? "wird gelesen …" : esc(diagCache)}</b>
+    </div>
+    <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
+      <button class="btn ghost" data-act="swupdate">Nach Update suchen</button>
+      <button class="btn ghost" data-act="reloadapp">App neu laden</button>
+    </div>
+    <p class="muted" style="margin-bottom:0">Kommt eine neue Version nicht an, hilft „App neu laden“.</p>
   </div>`;
 }
 
@@ -273,6 +333,7 @@ const SET_ICON = {
   benach: ICON_SVG('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z"/><path d="M10 20a2 2 0 0 0 4 0"/>'),
   navi: ICON_SVG('<path d="M4 7h16M4 12h10M4 17h13"/>'),
   daten: ICON_SVG('<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/>'),
+  diagnose: ICON_SVG('<path d="M2.5 12h4l2.5-6.5 4 13 2.5-6.5h6"/>'),
   gear: ICON_SVG('<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>'),
 };
 const SETTINGS_LIST = [
@@ -282,6 +343,7 @@ const SETTINGS_LIST = [
   { k: "navi", t: "Bedienung", d: "Startseite, Reiterleiste, Werkzeuge", w: "bedienung startseite reiterleiste navigation haken werkzeuge rückgängig layout", ic: "🧭", col: "#8b5cf6" },
   { k: "ki", t: "KI-Assistent", d: "Gemini-Key für Mensa, Erinnerungen und mehr", w: "ki ai gemini key schlüssel api assistent mensa erinnerung", ic: "✨", col: "#6366f1" },
   { k: "geraete", t: "Angemeldete Geräte", d: "Wo du angemeldet bist, und einzelne Geräte abmelden", w: "geräte gerät angemeldet sitzung abmelden login anmeldung", ic: "📱", col: "#64748b" },
+  { k: "diagnose", t: "Diagnose", d: "Abgleich, Konflikte, Speicher, App-Version", w: "diagnose selbsttest prüfung fehler konflikt speicher version cache service worker update abgleich offline", ic: "🩺", col: "#22c55e" },
   { k: "daten", t: "Daten & Cloud", d: "Sicherung, Cloud-Sync, Papierkorb, Zurücksetzen", w: "backup sicherung export import papierkorb zurücksetzen cloud sync anmelden", ic: "☁️", col: "#10b981" },
 ];
 
