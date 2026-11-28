@@ -711,6 +711,21 @@ document.addEventListener("change", async (e) => {
     commit();
     return;
   }
+  if (t.dataset.change === "gradegoal") {
+    const f = t.dataset.f === "ects" ? "ects" : "avg";
+    const raw = String(t.value || "").replace(",", ".").trim();
+    const val = Number(raw);
+    const ok = raw !== "" && Number.isFinite(val) && (f === "avg" ? val >= 1 && val <= 5 : val >= 1 && val <= 400);
+    if (!ok) {
+      appAlert(f === "avg" ? "Bitte einen Ziel-Schnitt zwischen 1,0 und 5,0 eingeben." : "Bitte eine ECTS-Zahl zwischen 1 und 400 eingeben.");
+      render();
+      return;
+    }
+    state.settings.gradeGoal = { ...gradeGoal(), [f]: f === "ects" ? Math.round(val) : Math.round(val * 10) / 10 };
+    saveDevice();
+    render();
+    return;
+  }
   if (t.dataset.cnon) { const c = customList().find((x) => x.id === t.dataset.cnon); if (c) c.on = t.checked; commit(); return; }
   if (t.dataset.evrnon) { const [eid, rid] = t.dataset.evrnon.split("|"); const ev = state.events.find((x) => x.id === eid); const r = ev && (ev.reminders || []).find((x) => x.id === rid); if (r) r.on = t.checked; commit(); return; }
   if (t.name === "topic") {

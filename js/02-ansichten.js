@@ -1230,6 +1230,52 @@ function gradeOverviewHTML() {
       `<button class="btn ghost" data-act="mopen" data-m="${enc(r.name)}" style="border-color:${r.color}">${esc(r.name)} · ${fmtGrade(r.grade)}${r.ects ? ` · ${r.ects} ECTS` : ""}</button>`
     ).join("")}</div></div>`;
 }
+// Notenziel: Wie viele ECTS fehlen noch und welcher Schnitt ist in den restlichen nötig?
+// Die Zielwerte liegen nur auf diesem Gerät (Gerätestand), nicht im Cloud-Abgleich.
+const GOAL_DEFAULTS = { avg: 2.5, ects: 180 };
+function gradeGoal() {
+  const g = (state.settings && state.settings.gradeGoal) || {};
+  const avg = Number(g.avg), ects = Number(g.ects);
+  return {
+    avg: Number.isFinite(avg) && avg >= 1 && avg <= 5 ? avg : GOAL_DEFAULTS.avg,
+    ects: Number.isFinite(ects) && ects > 0 && ects <= 400 ? Math.round(ects) : GOAL_DEFAULTS.ects,
+  };
+}
+function gradeGoalStats() {
+  const g = gradeStats(), goal = gradeGoal();
+  const done = g.ects;
+  const missing = Math.max(0, goal.ects - done);
+  const sumProd = g.rows.reduce((n, r) => n + r.grade * r.ects, 0);
+  // Note, die in den fehlenden ECTS im Schnitt nötig ist (1,0 ist die beste Note)
+  const need = missing > 0 ? (goal.avg * goal.ects - sumProd) / missing : 0;
+  const openMods = Object.keys(state.modules)
+    .filter((n) => !GRADE_OK(state.modules[n].grade) && Number(state.modules[n].ects) > 0).length;
+  return { ...g, goal, done, missing, need, sumProd, openMods, pct: goal.ects ? Math.min(100, Math.round((done / goal.ects) * 100)) : 0 };
+}
+function gradeGoalHTML() {
+  const g = gradeGoalStats(), goal = g.goal;
+  const reached = g.done >= goal.ects ? `<b>Ziel erreicht:</b> ${g.done} ECTS sind vollständig.` : "";
+  const line = !g.rows.length
+    ? `<span class="muted">Noch keine Note eingetragen. Sobald du im Modul Note und ECTS einträgst, rechnet die App das Ziel aus.</span>`
+    : (reached || gradeGoalLine(g));
+  return `<div class="card"><h3>Notenziel</h3>
+    <p class="muted" style="margin-top:0">Zielwerte gelten nur auf diesem Gerät. Noten und ECTS trägst du im jeweiligen Modul ein.</p>
+    <div class="grid2">
+      <div><label class="muted">Ziel-Schnitt</label>
+        <input type="number" inputmode="decimal" min="1" max="5" step="0.1" value="${goal.avg}" data-change="gradegoal" data-f="avg"></div>
+      <div><label class="muted">Ziel-ECTS</label>
+        <input type="number" inputmode="numeric" min="1" max="400" step="1" value="${goal.ects}" data-change="gradegoal" data-f="ects"></div>
+    </div>
+    <div class="progress" style="margin-top:14px"><div style="width:${g.pct}%;background:var(--accent)"></div></div>
+    <div class="muted" style="margin-top:6px">${g.done} von ${goal.ects} ECTS (${g.pct} %)${g.rows.length ? ` · bisher Ø ${fmtGrade(g.avg)}` : ""}${g.openMods ? ` · ${g.openMods} Module ohne Note` : ""}</div>
+    <div style="margin-top:10px;line-height:1.5">${line}</div>
+  </div>`;
+}
+function gradeGoalLine(g) {
+  if (g.need < 1) return `<b style="color:#f87171">Nicht mehr erreichbar</b> – selbst mit lauter 1,0 bliebe der Schnitt bei ${fmtGrade((g.sumProd + g.missing) / g.goal.ects)}. Ziel-ECTS senken oder ein anderes Ziel setzen.`;
+  if (g.need > 5) return `<b>Gut im Plan:</b> Auch mit schwächeren Noten bleibt der Schnitt unter ${fmtGrade(g.goal.avg)}.`;
+  return `In den restlichen <b>${g.missing} ECTS</b> brauchst du im Schnitt <b>${fmtGrade(g.need)}</b>, um auf ${fmtGrade(g.goal.avg)} zu kommen.`;
+}
 function gradeCardHTML(name, m) {
   const n = enc(name);
   return `<div class="card"><h3>Leistung</h3>
@@ -1282,6 +1328,7 @@ function viewModules() {
   h += `<div class="row chip-row" style="gap:6px;margin-bottom:10px">${kindChip("alle", "Alle")}${kindChip("vl", "Vorlesungen")}${kindChip("ueb", "Übungen")}${kindChip("tut", "Tutorien")}</div>`;
   h += `<div class="row" style="justify-content:flex-end;margin-bottom:10px;gap:14px;flex-wrap:wrap"><label class="row" style="font-size:14px"><input type="checkbox" data-act="showhidden" ${ui.showHidden ? "checked" : ""}> Ausgeblendete anzeigen</label>${archived.length ? `<label class="row" style="font-size:14px"><input type="checkbox" data-act="showarchive" ${ui.showArchived ? "checked" : ""}> Archiv (${archived.length})</label>` : ""}</div>`;
   h += gradeOverviewHTML();
+  if (allNames.length) h += gradeGoalHTML();
 
   if (!visible.length && !(ui.showHidden && hidden.length)) {
     return h + `<div class="card muted">Noch keine Protokolle. Ein Protokoll entsteht, sobald du dazu eine Notiz oder ein Thema anlegst.</div>`;

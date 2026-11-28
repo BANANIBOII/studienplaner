@@ -129,6 +129,7 @@ const DEVICE_DEFAULTS = {
   nfDev: { vib: "std", sound: true },
   layouts: {},
   cal: { style: "bar", w: 100, h: 100, fold: false },
+  gradeGoal: { avg: 2.5, ects: 180 },
 };
 const DEVICE_KEYS = Object.keys(DEVICE_DEFAULTS);
 
@@ -549,6 +550,7 @@ function applyDevice(settings) {
   settings.colors = { dark: {}, light: {}, ...d.colors };
   settings.dash = { ...DEVICE_DEFAULTS.dash, ...d.dash };
   settings.cal = { ...DEVICE_DEFAULTS.cal, ...d.cal };
+  settings.gradeGoal = { ...DEVICE_DEFAULTS.gradeGoal, ...(d.gradeGoal || {}) };
   settings.plan = { ...(settings.plan || PLAN_DEFAULTS), grid: d.planLook.grid || "", now: d.planLook.now || "" };
   return settings;
 }
@@ -557,6 +559,7 @@ function deviceFromSettings(s) {
     dark: s.dark, weekend: s.weekend, colors: s.colors, zoomY: s.zoomY, autoRange: s.autoRange,
     dayStart: s.dayStart, dayEnd: s.dayEnd, planStep: s.planStep || 30, planLines: !!s.planLines, dash: s.dash, navSide: s.navSide || "", checkSide: s.checkSide || "left", scrollbars: s.scrollbars !== false, themeMode: s.themeMode || "", dynDay: s.dynDay === true, daySlots: s.daySlots || null, fontScale: s.fontScale || 100, font: s.font || "inter", startTab: s.startTab || "dashboard", look: s.look || "glass", layouts: s.layouts || {}, cal: s.cal || DEVICE_DEFAULTS.cal, nfDev: { ...DEVICE_DEFAULTS.nfDev, ...(s.nfDev || {}) },
     planLook: { grid: (s.plan && s.plan.grid) || "", now: (s.plan && s.plan.now) || "" },
+    gradeGoal: s.gradeGoal || DEVICE_DEFAULTS.gradeGoal,
   };
 }
 function saveDevice() {
