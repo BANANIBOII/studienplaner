@@ -353,9 +353,10 @@ function todoItem(t) {
   const prio = t.priority || "mittel";
   const subs = t.subs || [];
   const subTxt = subs.length ? ` · ${subs.filter((s) => s.done).length}/${subs.length} Unterpunkte` : "";
+  const modTag = t.module ? ` <span class="modtag" style="color:${colorOf(t.module)}">${esc(t.module)}</span>` : "";
   return `<div class="item" data-lp="${t.id}" data-act="todoopen" data-id="${t.id}">
     <input type="checkbox" data-act="tdone" data-id="${t.id}" ${canCheck(t) ? "" : "disabled"}>
-    <div class="grow"><b>${esc(t.title)}</b><div class="muted">${sub}${due}${t.time ? " · " + esc(t.time) : ""}${subTxt}</div></div>
+    <div class="grow"><b>${esc(t.title)}</b><div class="muted">${sub}${due}${t.time ? " · " + esc(t.time) : ""}${subTxt}${modTag}</div></div>
     <span class="prio ${prio}">${prio}</span>
     <button class="btn ghost" data-act="tedit" data-id="${t.id}" title="Bearbeiten">${ICON.edit}</button>
   </div>`;
@@ -1057,7 +1058,7 @@ function viewCal() {
   let h = `<h2 style="margin-bottom:14px">Kalender &amp; To-Dos</h2>`;
   if (filtering) {
     const inRange = (d) => (!ui.calFrom || (d && d >= ui.calFrom)) && (!ui.calTo || (d && d <= ui.calTo));
-    const tOk = (t) => !ui.calMod && (!ui.calType || (ui.calType !== "vorlesung" && t.type === ui.calType));
+    const tOk = (t) => (!ui.calType || (ui.calType !== "vorlesung" && t.type === ui.calType)) && (!ui.calMod || t.module === ui.calMod);
     const eOk = (e) => (!ui.calType || ui.calType === "vorlesung") && (!ui.calMod || e.name === ui.calMod);
     const tHits = state.todos.filter((t) => tOk(t) && inRange(t.date) && (!cq || `${t.title} ${CAT_LABEL[t.type] || ""}`.toLowerCase().includes(cq))).sort(todoSort);
     const eHits = state.events.filter((e) => eOk(e) && inRange(e.date) && (!cq || `${e.name} ${e.room || ""}`.toLowerCase().includes(cq)))
@@ -1183,7 +1184,7 @@ function todoRow(t) {
   return `<div class="listrow${ui.popId === t.id ? " pop" : ""}" data-drag="${t.id}">
     <input type="checkbox" data-act="tdone" data-id="${t.id}" ${t.done ? "checked" : ""} ${canCheck(t) ? "" : "disabled"}>
     <div class="grow"><span class="${t.done ? "done-title" : ""}"><b>${esc(t.title)}</b></span>
-      <div class="muted" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span style="color:${c};display:inline-flex;align-items:center;gap:4px">${typeIcon(t.type, c, 13)}${CAT_LABEL[t.type] || "To-Do"}</span>${t.time ? " · " + esc(t.time) : ""}${t.date ? "" : " · Termin folgt"}</div></div>
+      <div class="muted" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span style="color:${c};display:inline-flex;align-items:center;gap:4px">${typeIcon(t.type, c, 13)}${CAT_LABEL[t.type] || "To-Do"}</span>${t.time ? " · " + esc(t.time) : ""}${t.date ? "" : " · Termin folgt"}${t.module ? `<span class="modtag" style="color:${colorOf(t.module)}">${esc(t.module)}</span>` : ""}</div></div>
     <span class="prio ${prio}">${prio}</span>
     <button class="btn ghost" data-act="tedit" data-id="${t.id}">${ICON.edit}</button>
   </div>`;

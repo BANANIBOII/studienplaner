@@ -1532,3 +1532,7 @@ html, body { touch-action: pan-x pan-y; }
 
 /* Stundenplan: vergangene Zeit leicht überblendet */
 .past-veil { position: absolute; left: 0; right: 0; top: 0; height: 100%; background: color-mix(in srgb, var(--text) 13%, transparent); pointer-events: none; z-index: 0; border-radius: 0; }
+
+/* Modul-Kürzel an Aufgaben (Farbe = Modulfarbe) */
+.modtag { font-weight: 600; white-space: nowrap; }
+.modtag::before { content: "· "; color: var(--muted); }

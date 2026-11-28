@@ -804,6 +804,7 @@ function ensureModule(name) {
   return state.modules[name];
 }
 const colorOf = (name) => (state.modules[name] ? state.modules[name].color : "#64748b");
+const allModuleNames = () => Object.keys(state.modules).sort((a, b) => a.localeCompare(b, "de"));
 const topicOf = (m, id) => m.topics.find((t) => t.id === id);
 const catColor = (type) => state.settings.plan[type] || PLAN_DEFAULTS[type];
 // Erledigte Einträge bekommen eine eigene Farbe (in den Einstellungen anpassbar)

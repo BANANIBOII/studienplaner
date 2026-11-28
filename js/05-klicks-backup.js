@@ -1068,7 +1068,7 @@ async function kiChatAnlegen(id) {
     customList().push(c);
   } else {
     const tid = uid();
-    state.todos.push({ id: tid, title: v.titel, type: v.art === "abgabe" || v.art === "klausur" ? v.art : "todo", priority: v.prioritaet || "mittel", date: v.datum || iso(new Date()), time: v.uhrzeit || "", duration: v.dauer > 0 ? v.dauer : DEFAULT_DURATION, done: false });
+    state.todos.push({ id: tid, title: v.titel, type: v.art === "abgabe" || v.art === "klausur" ? v.art : "todo", module: v.modul || "", priority: v.prioritaet || "mittel", date: v.datum || iso(new Date()), time: v.uhrzeit || "", duration: v.dauer > 0 ? v.dauer : DEFAULT_DURATION, done: false });
     ziel = { ziel_id: tid, ziel_datum: v.datum || iso(new Date()) };
   }
   await sb.from("ki_chat").update({ vorschlag: { ...v, erledigt: true, ...ziel } }).eq("id", m.id);
@@ -1311,6 +1311,7 @@ document.addEventListener("submit", async (e) => {
       const entry = {
         title: data.title.trim(),
         type: data.type,
+        module: data.module || "",
         priority: data.priority || "mittel",
         date: data.date || "",
         endDate: data.date && data.endDate && data.endDate > data.date ? data.endDate : "",

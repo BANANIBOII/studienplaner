@@ -945,12 +945,19 @@ function openTodoModal(id, date) {
   const type = t ? t.type : "todo";
   const prio = t ? (t.priority || "mittel") : "mittel";
   const dur = t && t.duration ? t.duration : DEFAULT_DURATION;
+  const mod = t ? t.module || "" : "";
+  const mods = allModuleNames();
   openModal(`
     <h3>${t ? "Eintrag bearbeiten" : "Neuer Eintrag"}</h3>
     <form data-form="todo">
       <input type="hidden" name="id" value="${t ? t.id : ""}">
       <label class="muted">Titel</label>
       <input name="title" required value="${esc(t ? t.title : "")}">
+      <label class="muted">Modul (optional)</label>
+      <select name="module">
+        <option value="">Kein Modul</option>
+        ${mods.map((n) => `<option value="${esc(n)}" ${mod === n ? "selected" : ""}>${esc(n)}</option>`).join("")}
+      </select>
       <label class="muted">Art</label>
       <select name="type">
         ${[["todo", "To-Do"], ["klausur", "Klausur"], ["abgabe", "Abgabe"]].map(([v, l]) => `<option value="${v}" ${type === v ? "selected" : ""}>${l}</option>`).join("")}

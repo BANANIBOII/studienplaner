@@ -88,11 +88,38 @@ function mergeList(bl, ll, rl) {
   }
   return out;
 }
+// Module enthalten Notizen, Themen und Farben. Sie wurden bisher als Ganzes verglichen – ein Gerät
+// ohne gemeinsamen Stand (frischer Browser, geleerter Speicher) hatte damit einen leeren Modulblock
+// und hat den vollen Serverstand überschrieben: alle Mitschriften weg. Jetzt gilt:
+// - ein leerer Stand überschreibt nie einen vollen,
+// - Notizen und Themen werden pro Eintrag zusammengeführt (nichts geht verloren).
+function mergeModules(base, local, remote) {
+  const b = base || {}, l = local || {}, r = remote || {};
+  const lEmpty = !Object.keys(l).length, rEmpty = !Object.keys(r).length;
+  if (lEmpty) return r;   // frisches/leeres Gerät: Serverstand übernehmen
+  if (rEmpty) return l;   // Server leer: eigenen Stand hochladen (Wiederherstellung)
+  const out = {};
+  for (const k of new Set([...Object.keys(l), ...Object.keys(r), ...Object.keys(b)])) {
+    const bl = b[k], ll = l[k], rr = r[k];
+    if (!ll && !rr) continue;
+    if (!ll) { out[k] = rr; continue; }
+    if (!rr) { out[k] = ll; continue; }
+    const pick = sameVal(ll, bl) ? rr : ll;
+    const mergeIds = (x, y) => (Array.isArray(x) && Array.isArray(y) && hasIds(x) && hasIds(y)) ? mergeList(undefined, x, y) : (x || []);
+    out[k] = {
+      ...pick,
+      notes: mergeIds(ll.notes, rr.notes),
+      topics: mergeIds(ll.topics, rr.topics),
+    };
+  }
+  return out;
+}
 function mergeDocs(base, local, remote) {
   const out = {};
   for (const k of new Set([...Object.keys(local), ...Object.keys(remote)])) {
     const l = local[k], r = remote[k], b = base[k];
-    if (Array.isArray(l) && Array.isArray(r) && (hasIds(l) || !l.length) && (hasIds(r) || !r.length)) out[k] = mergeList(b, l, r);
+    if (k === "modules") out[k] = mergeModules(b, l, r);
+    else if (Array.isArray(l) && Array.isArray(r) && (hasIds(l) || !l.length) && (hasIds(r) || !r.length)) out[k] = mergeList(b, l, r);
     else if (r === undefined) out[k] = l;
     else if (l === undefined) out[k] = r;
     else out[k] = sameVal(l, b) ? r : l;
@@ -101,11 +128,11 @@ function mergeDocs(base, local, remote) {
 }
 // Papierkorb und Verlauf sind Teil des Stands und reisen mit; für den gemeinsamen Stand zählen sie nicht
 const docForCloud = (s) => ({ ...syncable(s), history: s.history, future: s.future, trash: s.trash });
-async function cloudSync() {
+async function cloudSync(opts) {
   if (!session) return;
   if (syncing) { syncAgain = true; return; }
   syncing = true;
-  setStatus("synchronisiere …");
+  if (!(opts && opts.quiet)) setStatus("synchronisiere …");
   try {
     const { data, error } = await sb.from("user_data").select("data").eq("user_id", session.user.id).maybeSingle();
     if (error) throw error;
@@ -118,6 +145,8 @@ async function cloudSync() {
       if (!sameVal(merged, local)) {
         // Während des Abrufs hat sich hier etwas geändert: erst den neuen Stand abgleichen
         if (!sameVal(docForCloud(state), local)) { syncing = false; syncAgain = true; return cloudSync(); }
+        // Sicherheitsnetz: den bisherigen Stand dieses Geräts einmal ablegen, bevor er ersetzt wird
+        try { localStorage.setItem("studienplaner-vor-abgleich", JSON.stringify(local)); } catch (_) {}
         state = normalize(merged);
         lastSnap = snapshot();
         saveLocal();
@@ -125,25 +154,37 @@ async function cloudSync() {
         safeRender();
       }
     }
-    const { error: werr } = await sb.from("user_data").upsert({
-      user_id: session.user.id,
-      data: merged,
-      updated_at: new Date().toISOString(),
-    });
-    if (werr) throw werr;
+    // Nur schreiben, wenn sich wirklich etwas geändert hat: der Minuten-Abgleich soll nicht
+    // bei jedem Lauf denselben Stand erneut hochladen.
+    if (!remote || !sameVal(merged, remote)) {
+      const { error: werr } = await sb.from("user_data").upsert({
+        user_id: session.user.id,
+        data: merged,
+        updated_at: new Date().toISOString(),
+      });
+      if (werr) throw werr;
+    }
     const { history, future, trash, ...core } = merged;
     syncBase = JSON.parse(JSON.stringify(core));
     try { localStorage.setItem(SYNC_BASE_LS, JSON.stringify(syncBase)); } catch {}
+    lastSyncErr = "";
     setStatus("synchron");
-  } catch (_) {
+  } catch (err) {
+    // Fehler nicht verschlucken: Grund merken, einmal anzeigen, im Konsolen-Log behalten
+    console.error("cloudSync", err);
+    const msg = String((err && (err.message || err.error_description || err.details || err.hint)) || err || "unbekannt");
+    if (lastSyncErr !== msg) {
+      lastSyncErr = msg;
+      showToast("Sync-Fehler: " + msg, 8000);
+    }
     setStatus("Sync-Fehler");
   } finally {
     syncing = false;
   }
   if (syncAgain) { syncAgain = false; cloudSync(); }
 }
-async function cloudPull() { return cloudSync(); }
-async function cloudPush() { return cloudSync(); }
+async function cloudPull(opts) { return cloudSync(opts); }
+async function cloudPush(opts) { return cloudSync(opts); }
 
 function scheduleCloud() {
   if (!session) return;
@@ -151,6 +192,39 @@ function scheduleCloud() {
   clearTimeout(pushTimer);
   pushTimer = setTimeout(cloudPush, 1200);
 }
+
+// ---------- Automatisch nachziehen, wenn die App wieder in den Vordergrund kommt ----------
+// Bisher wurde nur beim Start und nach eigenen Änderungen abgeglichen: ein zweites Gerät sah
+// den neuen Stand erst nach einem Neuladen. Jetzt wird beim Zurückkehren, beim Fokuswechsel,
+// nach „online“ und einmal pro Minute im Vordergrund abgeglichen.
+let lastSyncErr = "";
+let autoSyncRetry = 0;
+let lastFocusSync = 0;
+// Ein offenes Fenster oder ein Feld mit Fokus darf nicht unter der Hand neu gezeichnet werden
+function syncBlockedByInput() {
+  if (document.querySelector("#modalRoot .modal")) return true;
+  const a = document.activeElement;
+  return !!(a && a.matches && a.matches("input, textarea, select, [contenteditable='true']"));
+}
+function autoSync() {
+  if (!session || syncing || document.hidden) return;
+  if (syncBlockedByInput()) {
+    clearTimeout(autoSyncRetry);
+    autoSyncRetry = setTimeout(autoSync, 5000);
+    return;
+  }
+  clearTimeout(autoSyncRetry);
+  cloudSync({ quiet: true });
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) autoSync(); });
+window.addEventListener("focus", () => {
+  const now = Date.now();
+  if (now - lastFocusSync < 5000) return;
+  lastFocusSync = now;
+  autoSync();
+});
+window.addEventListener("online", autoSync);
+setInterval(() => { if (!document.hidden) autoSync(); }, 60000);
 
 // ---------- Start ----------
 lastSnap = snapshot();
