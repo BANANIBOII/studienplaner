@@ -1546,4 +1546,16 @@ html, body { touch-action: pan-x pan-y; }
   .topbar .profile-btn { width: 44px !important; min-width: 44px; height: 44px !important; min-height: 44px; }
   .plan-fab { width: 52px; height: 52px; bottom: calc(96px + env(safe-area-inset-bottom)); }
   .plan-fab.fab-plus { font-size: 30px; font-weight: 500; line-height: 1; padding-bottom: 3px; }
+
+}
+
+/* ===== Handy: Monatsraster gut treffbar =====
+   Die Tageszellen waren bei 390 px nur 38–39 px breit. Der Kalenderstreifen
+   nutzt jetzt die Kartenbreite besser aus, der Abstand sinkt von 6 auf 3 px:
+   ein Tag wird ~45 px breit – sicher zu treffen, das Raster bleibt ruhig. */
+@media (max-width: 480px) {
+  .calstack > .card:first-child { padding-left: 12px; padding-right: 12px; }
+  .calstack .cal-track { margin-left: -8px; margin-right: -8px; }
+  .calstack .month { gap: 3px; }
+  .calstack .mday { padding: 5px 4px; border-radius: 9px; }
 }
