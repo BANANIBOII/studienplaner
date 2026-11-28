@@ -71,7 +71,12 @@ let syncing = false;
 let syncAgain = false;
 const sameVal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const hasIds = (arr) => Array.isArray(arr) && arr.every((x) => x && typeof x === "object" && x.id !== undefined);
-function mergeList(bl, ll, rl) {
+// Konflikte: beide Geräte haben denselben Eintrag geändert. Der Abgleich nimmt wie bisher den
+// Stand dieses Geräts, die andere Fassung geht aber nicht mehr still verloren: sie bleibt in
+// syncConflicts stehen, wird angezeigt und lässt sich jederzeit übernehmen.
+let pendingMergeConflicts = [];
+let syncConflicts = [];
+function mergeList(bl, ll, rl, kind, mod) {
   const byId = (arr) => new Map((arr || []).map((x) => [x.id, x]));
   const B = byId(bl), L = byId(ll), R = byId(rl);
   const out = [];
@@ -81,7 +86,13 @@ function mergeList(bl, ll, rl) {
     seen.add(x.id);
     const b = B.get(x.id), l = L.get(x.id), r = R.get(x.id);
     let keep = null;
-    if (l && r) keep = !sameVal(l, b) ? l : (!sameVal(r, b) ? r : l);
+    if (l && r) {
+      // Nur mit gemeinsamem Stand lässt sich „beide geändert“ sicher erkennen.
+      if (b && kind && !sameVal(l, b) && !sameVal(r, b) && !sameVal(l, r)) {
+        pendingMergeConflicts.push({ kind, mod: mod || "", id: l.id, local: l, remote: r });
+        keep = l;
+      } else keep = !sameVal(l, b) ? l : (!sameVal(r, b) ? r : l);
+    }
     else if (l) keep = (!b || !sameVal(l, b)) ? l : null;   // auf dem anderen Gerät gelöscht, außer hier geändert
     else if (r) keep = (!b || !sameVal(r, b)) ? r : null;   // hier gelöscht, außer auf dem anderen Gerät geändert
     if (keep) out.push(keep);
@@ -105,27 +116,147 @@ function mergeModules(base, local, remote) {
     if (!ll) { out[k] = rr; continue; }
     if (!rr) { out[k] = ll; continue; }
     const pick = sameVal(ll, bl) ? rr : ll;
-    const mergeIds = (x, y) => (Array.isArray(x) && Array.isArray(y) && hasIds(x) && hasIds(y)) ? mergeList(undefined, x, y) : (x || []);
+    const mergeIds = (x, y, kind) => {
+      if (!(Array.isArray(x) && Array.isArray(y) && hasIds(x) && hasIds(y))) return x || [];
+      const bb = bl ? (bl[kind === "note" ? "notes" : "topics"] || []) : undefined;
+      return mergeList(bb, x, y, kind, k);
+    };
     out[k] = {
       ...pick,
-      notes: mergeIds(ll.notes, rr.notes),
-      topics: mergeIds(ll.topics, rr.topics),
+      notes: mergeIds(ll.notes, rr.notes, "note"),
+      topics: mergeIds(ll.topics, rr.topics, "topic"),
     };
   }
   return out;
 }
+const MERGE_KIND = { events: "event", todos: "todo", cards: "card" };
 function mergeDocs(base, local, remote) {
+  pendingMergeConflicts = [];
   const out = {};
   for (const k of new Set([...Object.keys(local), ...Object.keys(remote)])) {
     const l = local[k], r = remote[k], b = base[k];
     if (k === "modules") out[k] = mergeModules(b, l, r);
-    else if (Array.isArray(l) && Array.isArray(r) && (hasIds(l) || !l.length) && (hasIds(r) || !r.length)) out[k] = mergeList(b, l, r);
+    else if (Array.isArray(l) && Array.isArray(r) && (hasIds(l) || !l.length) && (hasIds(r) || !r.length)) out[k] = mergeList(b, l, r, MERGE_KIND[k]);
     else if (r === undefined) out[k] = l;
     else if (l === undefined) out[k] = r;
     else out[k] = sameVal(l, b) ? r : l;
   }
   return out;
 }
+// ---------- Konflikte anzeigen und entscheiden ----------
+const CONFLICT_KIND = { event: "Termin", todo: "Aufgabe", card: "Karte", note: "Mitschrift", topic: "Thema" };
+function conflictHead(c, v) {
+  v = v || {};
+  if (c.kind === "event") return { title: v.name || "Termin", sub: `${v.date ? fmtD(parseIso(v.date)) : ""}${v.start != null ? " " + fmtMin(v.start) : ""}`.trim() };
+  if (c.kind === "todo") return { title: v.title || "Aufgabe", sub: v.date ? fmtD(parseIso(v.date)) : "ohne Datum" };
+  if (c.kind === "card") return { title: v.title || "Karte", sub: v.url || "eigene Karte" };
+  if (c.kind === "topic") return { title: v.title || "Thema", sub: "Thema" };
+  return { title: String(v.done || "Mitschrift").split("\n")[0].slice(0, 70), sub: v.date ? fmtD(parseIso(v.date)) : "Mitschrift" };
+}
+function conflictBody(c, v) {
+  v = v || {};
+  if (c.kind === "note") return [v.done, v.todo ? "Noch zu lernen: " + v.todo : ""].filter(Boolean).join("\n").slice(0, 600);
+  if (c.kind === "todo") return [v.desc, v.time ? "um " + v.time : "", v.done ? "erledigt" : "offen"].filter(Boolean).join(" · ");
+  if (c.kind === "event") return [v.room, v.desc].filter(Boolean).join(" · ").slice(0, 300);
+  if (c.kind === "card") return v.note || "";
+  return "";
+}
+function conflictModalHTML() {
+  return `<h3>Konflikte beim Abgleich</h3>
+    <p class="muted" style="margin-top:0">Diese Einträge wurden auf zwei Geräten unterschiedlich geändert. Der Abgleich hat den Stand dieses Geräts behalten; die andere Fassung ist noch hier. Was du wählst, wird gleich mit der Cloud abgeglichen.</p>
+    ${syncConflicts.map((c, i) => {
+      const L = conflictHead(c, c.local), R = conflictHead(c, c.remote);
+      return `<div class="listrow" style="display:block;padding:12px 0">
+        <div class="row" style="justify-content:space-between;gap:8px"><b>${esc(L.title)}</b><span class="muted" style="font-size:12px">${CONFLICT_KIND[c.kind] || "Eintrag"}${c.mod ? " · " + esc(c.mod) : ""}</span></div>
+        <div class="muted" style="font-size:13px;margin-top:2px">${esc(R.sub && R.sub !== L.sub ? `${L.sub} / ${R.sub}` : L.sub)}</div>
+        <div class="grid2" style="gap:10px;margin-top:10px">
+          ${[["local", "Dieses Gerät", c.local], ["remote", "Anderes Gerät", c.remote]].map(([side, label, v]) => `<div>
+            <div class="muted" style="font-size:12px;margin-bottom:4px">${label}</div>
+            <div style="font-size:13px;white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px;min-height:44px">${esc(conflictBody(c, v) || "—")}</div>
+            <button class="btn ghost btn-sm" style="margin-top:6px" data-act="conflictpick" data-i="${i}" data-side="${side}">Diese Fassung nehmen</button>
+          </div>`).join("")}
+        </div>
+      </div>`;
+    }).join("")}
+    <div class="modal-foot"><button class="btn ghost" data-act="mclose">Später entscheiden</button></div>`;
+}
+function openConflictModal() {
+  if (!syncConflicts.length) { showToast("Keine offenen Konflikte"); return; }
+  openModal(conflictModalHTML());
+}
+function showConflictBar() {
+  let el = document.getElementById("conflictBar");
+  if (!syncConflicts.length) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "conflictBar";
+    el.className = "undo-bar";
+    el.style.bottom = "calc(142px + env(safe-area-inset-bottom))";
+    document.body.appendChild(el);
+  }
+  el.innerHTML = `<span>${syncConflicts.length} Konflikt${syncConflicts.length > 1 ? "e" : ""}</span>
+    <button type="button" data-act="conflicts">Ansehen</button>
+    <button type="button" data-act="conflictdrop">Verwerfen</button>`;
+}
+// Neue Konflikte aus einem Abgleich einsammeln (gleicher Eintrag ersetzt den alten Eintrag in der Liste)
+function publishConflicts(list) {
+  for (const c of list) {
+    const i = syncConflicts.findIndex((x) => x.kind === c.kind && x.id === c.id && (x.mod || "") === (c.mod || ""));
+    if (i >= 0) syncConflicts[i] = c; else syncConflicts.push(c);
+  }
+  showConflictBar();
+  if (list.length) showToast(`${list.length} Konflikt${list.length > 1 ? "e" : ""} beim Abgleich`, 5000);
+}
+// Eintrag im aktuellen Stand suchen und ersetzen (für Notizen und Themen im Modul)
+function conflictFind(c) {
+  if (c.kind === "note" || c.kind === "topic") {
+    const m = state.modules[c.mod];
+    if (!m) return null;
+    return (c.kind === "note" ? m.notes : m.topics).find((x) => x.id === c.id);
+  }
+  const list = c.kind === "todo" ? state.todos : c.kind === "card" ? state.cards : state.events;
+  return (list || []).find((x) => x.id === c.id);
+}
+function conflictSet(c, v) {
+  const copy = JSON.parse(JSON.stringify(v));
+  if (c.kind === "note" || c.kind === "topic") {
+    const m = ensureModule(c.mod);
+    const list = c.kind === "note" ? m.notes : m.topics;
+    const i = list.findIndex((x) => x.id === c.id);
+    if (i >= 0) list[i] = copy; else list.push(copy);
+    return;
+  }
+  const list = c.kind === "todo" ? state.todos : c.kind === "card" ? state.cards : state.events;
+  const i = list.findIndex((x) => x.id === c.id);
+  if (i >= 0) list[i] = copy; else list.push(copy);
+}
+function resolveSyncConflict(c, side) {
+  const chosen = side === "remote" ? c.remote : c.local;
+  const cur = conflictFind(c);
+  syncConflicts = syncConflicts.filter((x) => x !== c);
+  showConflictBar();
+  if (side === "remote" || !cur) {
+    conflictSet(c, chosen);
+    showToast(side === "remote" ? "Andere Fassung übernommen" : "Eintrag wieder eingesetzt");
+    commit();
+  } else {
+    showToast("Stand dieses Geräts behalten");
+    render();
+  }
+}
+// Karte für die Diagnose-Seite
+function conflictSection() {
+  const n = syncConflicts.length;
+  return `<div class="card"><h3>Konflikte beim Abgleich</h3>
+    <p class="muted" style="margin-top:0">Wenn zwei Geräte denselben Eintrag unterschiedlich ändern, behält der Abgleich den Stand dieses Geräts. Die andere Fassung bleibt hier, bis du entscheidest.</p>
+    ${n ? `<div class="listrow"><div class="grow"><b>${n} offen</b>
+        <div class="muted">${syncConflicts.slice(0, 3).map((c) => esc(conflictHead(c, c.local).title)).join(" · ")}${n > 3 ? " …" : ""}</div></div>
+        <button class="btn" data-act="conflicts">Ansehen</button>
+        <button class="btn ghost" data-act="conflictdrop">Verwerfen</button></div>`
+      : `<div class="muted">Keine offenen Konflikte.</div>`}
+  </div>`;
+}
+
 // Papierkorb und Verlauf sind Teil des Stands und reisen mit; für den gemeinsamen Stand zählen sie nicht
 const docForCloud = (s) => ({ ...syncable(s), history: s.history, future: s.future, trash: s.trash });
 async function cloudSync(opts) {
@@ -168,11 +299,14 @@ async function cloudSync(opts) {
     const { history, future, trash, ...core } = merged;
     syncBase = JSON.parse(JSON.stringify(core));
     try { localStorage.setItem(SYNC_BASE_LS, JSON.stringify(syncBase)); } catch {}
+    // Konflikte erst nach erfolgreichem Abgleich anzeigen (sonst kommen sie beim nächsten Lauf erneut)
+    if (pendingMergeConflicts.length) { publishConflicts(pendingMergeConflicts); pendingMergeConflicts = []; }
     lastSyncErr = "";
     lastSyncAt = Date.now();
     setStatus("synchron");
   } catch (err) {
     // Fehler nicht verschlucken: Grund merken, einmal anzeigen, im Konsolen-Log behalten
+    pendingMergeConflicts = [];
     console.error("cloudSync", err);
     const msg = String((err && (err.message || err.error_description || err.details || err.hint)) || err || "unbekannt");
     if (lastSyncErr !== msg) {

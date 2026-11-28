@@ -622,6 +622,26 @@ document.addEventListener("click", async (e) => {
     case "expgo": doExport(); break;
     case "syncnow": cloudPull(); break;
     case "logout": cloudSignOut(); break;
+
+    // Konflikte beim Abgleich
+    case "conflicts": openConflictModal(); break;
+    case "conflictpick": {
+      const c = syncConflicts[Number(el.dataset.i)];
+      if (!c) break;
+      resolveSyncConflict(c, el.dataset.side === "remote" ? "remote" : "local");
+      if (document.querySelector("#modalRoot .modal")) closeModal();
+      if (syncConflicts.length) openConflictModal();
+      break;
+    }
+    case "conflictdrop": {
+      if (!syncConflicts.length) break;
+      if (!(await appConfirm(`Alle ${syncConflicts.length} offenen Konflikte verwerfen? Die Fassungen des anderen Geräts gehen dann verloren.`, "Verwerfen"))) break;
+      syncConflicts = [];
+      showConflictBar();
+      if (document.querySelector("#modalRoot .modal")) closeModal();
+      render();
+      break;
+    }
   }
 });
 
