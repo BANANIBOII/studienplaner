@@ -628,6 +628,30 @@ function loadLocal() {
 let state = loadLocal();
 const saveLocal = () => localStorage.setItem(LS_KEY, JSON.stringify(state));
 
+// ---------- Lokale Stände (Sicherheitsnetz) ----------
+// Vor jedem Abgleich und bei wichtigen Änderungen wird der eigene Stand hier abgelegt.
+// So lässt sich ein versehentlich überschriebener Stand auch ohne Netz wiederherstellen.
+const STAND_LS = "studienplaner-stands-v1";
+const STAND_MAX = 5;
+function readStands() {
+  try { const a = JSON.parse(localStorage.getItem(STAND_LS) || "[]"); return Array.isArray(a) ? a : []; } catch (_) { return []; }
+}
+function storeStand(reason, force) {
+  try {
+    const stands = readStands();
+    const data = JSON.stringify(state);
+    const last = stands[stands.length - 1];
+    if (last && last.data === data) return;
+    if (!force && last && Date.now() - last.t < 5 * 60000) return;
+    const next = [...stands, { t: Date.now(), reason: reason || "Änderung", data }].slice(-STAND_MAX);
+    localStorage.setItem(STAND_LS, JSON.stringify(next));
+  } catch (err) {
+    console.error("Stand sichern", err);   // zum Beispiel voller Speicher: nicht still verschlucken
+    if (typeof showToast === "function") showToast("Lokale Sicherung fehlgeschlagen: " + (err && err.message ? err.message : "Speicher voll"), 8000);
+  }
+}
+storeStand("Start", true);
+
 // Verlauf für Rückgängig: Momentaufnahme ohne Verlauf und Zeitstempel
 const snapshot = () => JSON.stringify({ ...syncable(state), history: undefined, future: undefined, updatedAt: undefined });
 let lastSnap = snapshot();
@@ -668,6 +692,7 @@ function commit() {
     lastSnap = snap;
     state.updatedAt = Date.now();
     saveLocal();
+    storeStand("Änderung");
     scheduleCloud();
   } else {
     saveLocal();
@@ -836,6 +861,8 @@ const ui = {
   layEdit: false,
   planEdit: false,
   showHidden: false,
+  showArchived: false,
+  dashMore: false,
   noteFor: null,
   editNote: null,
   noteWindow: false,
@@ -939,6 +966,64 @@ function parseICS(text) {
       desc: unescapeICS(e.DESCRIPTION),
     };
   }).filter(Boolean);
+}
+
+// ---------- Kalender-Export (.ics) ----------
+// Die App liest ICS-Dateien ein; hier geht es in die andere Richtung: Termine und Fristen
+// als Kalenderdatei, die sich im Handy-Kalender abonnieren oder importieren lässt.
+const icsEsc = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+const icsStamp = (d) => `${d.toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`;
+function icsTime(date, min) {
+  const m = Math.max(0, Math.min(24 * 60, Number(min) || 0));
+  const day = m === 24 * 60 ? iso(addDays(parseIso(date), 1)) : date;
+  const mm = m === 24 * 60 ? 0 : m;
+  return `${day.replace(/-/g, "")}T${pad(Math.floor(mm / 60))}${pad(mm % 60)}00`;
+}
+// Zeilen nach RFC 5545 falten, damit lange Titel nicht abgeschnitten werden
+function icsFold(line) {
+  if (line.length <= 74) return line;
+  let out = "";
+  let rest = line;
+  while (rest.length > 74) { out += rest.slice(0, 74) + "\r\n "; rest = rest.slice(74); }
+  return out + rest;
+}
+function buildICS() {
+  const now = icsStamp(new Date());
+  const lines = [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Studienplaner//DE", "CALSCALE:GREGORIAN",
+    "X-WR-CALNAME:Studienplaner", "METHOD:PUBLISH",
+  ];
+  for (const e of state.events) {
+    if (!e.date || e.cancelled) continue;
+    lines.push("BEGIN:VEVENT", `UID:${e.id}@studienplaner`, `DTSTAMP:${now}`,
+      `DTSTART:${icsTime(e.date, e.start)}`, `DTEND:${icsTime(e.date, e.end)}`,
+      `SUMMARY:${icsEsc(e.name)}`);
+    if (e.room) lines.push(`LOCATION:${icsEsc(e.room)}`);
+    if (e.desc) lines.push(`DESCRIPTION:${icsEsc(e.desc)}`);
+    lines.push("END:VEVENT");
+  }
+  for (const t of state.todos) {
+    if (!t.date) continue;
+    const label = CAT_LABEL[t.type] || "To-Do";
+    lines.push("BEGIN:VEVENT", `UID:${t.id}@studienplaner`, `DTSTAMP:${now}`,
+      `DTSTART;VALUE=DATE:${t.date.replace(/-/g, "")}`,
+      `DTEND;VALUE=DATE:${iso(addDays(parseIso(t.date), 1)).replace(/-/g, "")}`,
+      `SUMMARY:${icsEsc(`${label}: ${t.title}${t.done ? " (erledigt)" : ""}`)}`);
+    const desc = [t.module, t.desc].filter(Boolean).join(" · ");
+    if (desc) lines.push(`DESCRIPTION:${icsEsc(desc)}`);
+    lines.push("END:VEVENT");
+  }
+  lines.push("END:VCALENDAR");
+  return lines.map(icsFold).join("\r\n") + "\r\n";
+}
+function exportICS() {
+  const blob = new Blob([buildICS()], { type: "text/calendar;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `studienplaner-${iso(new Date())}.ics`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast(`Kalenderdatei gespeichert (${state.events.length} Termine, ${state.todos.filter((t) => t.date).length} Fristen)`);
 }
 
 // Überlappende Termine nebeneinander anordnen

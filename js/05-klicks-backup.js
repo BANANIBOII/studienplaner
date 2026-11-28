@@ -417,6 +417,26 @@ document.addEventListener("click", async (e) => {
 
     // Protokolle
     case "showhidden": ui.showHidden = !ui.showHidden; render(); break;
+    case "showarchive": ui.showArchived = !ui.showArchived; render(); break;
+    case "dashmore": ui.dashMore = !ui.dashMore; render(); break;
+    case "icsexport": exportICS(); break;
+    case "reloadapp": location.reload(); break;
+    case "pushcheck": ui.nfLog = undefined; checkPushState(); loadNotifyLog(); showToast("Prüfe Benachrichtigungen …"); break;
+    case "standrestore": {
+      if (!(await appConfirm("Diesen lokalen Stand wiederherstellen? Der jetzige Stand bleibt als Rückgängig-Schritt erhalten.", "Wiederherstellen"))) break;
+      restoreLocalStand(Number(el.dataset.t));
+      break;
+    }
+    case "marchive": {
+      const name = dec(el.dataset.m);
+      const mod = state.modules[name];
+      if (!mod) break;
+      mod.archived = !mod.archived;
+      closeModal();
+      commit();
+      showToast(mod.archived ? `„${name}“ archiviert` : `„${name}“ aus dem Archiv geholt`);
+      break;
+    }
     case "mopen": ui.modOpen = m; ui.topicOpen = null; render(); break;
     case "ntopic": {
       const inp = document.querySelector('#modalRoot form[data-form="note"] input[name="topic"]');
@@ -653,6 +673,21 @@ let colorTimer = null;
 
 document.addEventListener("change", async (e) => {
   const t = e.target;
+  if (t.dataset.change === "grade") {
+    const mod = state.modules[dec(t.dataset.m)];
+    if (!mod) return;
+    const key = t.dataset.f === "ects" ? "ects" : "grade";
+    const raw = String(t.value || "").replace(",", ".").trim();
+    if (raw === "") { delete mod[key]; commit(); return; }
+    const val = Number(raw);
+    if (!Number.isFinite(val) || (key === "grade" && (val < 1 || val > 5)) || (key === "ects" && (val < 0 || val > 60))) {
+      appAlert("Bitte eine gültige " + (key === "grade" ? "Note zwischen 1,0 und 5,0" : "ECTS-Zahl zwischen 0 und 60") + " eingeben.");
+      return;
+    }
+    mod[key] = key === "ects" ? Math.round(val) : Math.round(val * 10) / 10;
+    commit();
+    return;
+  }
   if (t.dataset.cnon) { const c = customList().find((x) => x.id === t.dataset.cnon); if (c) c.on = t.checked; commit(); return; }
   if (t.dataset.evrnon) { const [eid, rid] = t.dataset.evrnon.split("|"); const ev = state.events.find((x) => x.id === eid); const r = ev && (ev.reminders || []).find((x) => x.id === rid); if (r) r.on = t.checked; commit(); return; }
   if (t.name === "topic") {
@@ -1023,10 +1058,55 @@ function kiChatEdit(id) {
       </div>
     </form>`);
 }
+// Vor dem Übernehmen prüfen und in Klartext zeigen, was die KI anlegen will.
+// So landet kein unvollständiger oder falsch zugeordneter Vorschlag still in den Daten.
+function kiProposalProblem(v) {
+  if (!v || typeof v !== "object") return "Der Vorschlag ist unvollständig. Bitte neu formulieren.";
+  if (v.typ === "notiz") {
+    if (!String(v.text || "").trim()) return "Der Text der Notiz fehlt. Bitte über „Bearbeiten“ ergänzen.";
+    if (!v.modul || !state.modules[v.modul]) return "Das Modul der Notiz ist unklar. Bitte über „Bearbeiten“ ein vorhandenes Modul wählen.";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v.datum || "")) return "Das Datum der Notiz fehlt.";
+    return "";
+  }
+  if (["termin_ausfall", "termin_verschieben", "termin_wiederherstellen"].includes(v.typ)) {
+    if (!v.modul) return "Welche Vorlesung gemeint ist, ist unklar.";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v.von || "")) return "Das Datum der Vorlesung fehlt.";
+    return "";
+  }
+  if (v.typ === "erledigt" || v.typ === "verschieben") {
+    const t = state.todos.find((x) => x.id === v.ziel_id);
+    if (!t) return "Die gemeinte Aufgabe gibt es nicht mehr.";
+    if (v.typ === "erledigt" && t.done) return "Diese Aufgabe ist schon erledigt.";
+    return "";
+  }
+  if (!String(v.titel || "").trim()) return "Der Titel fehlt. Bitte über „Bearbeiten“ ergänzen.";
+  if (v.datum && !/^\d{4}-\d{2}-\d{2}$/.test(v.datum)) return "Das Datum ist ungültig.";
+  return "";
+}
+function kiProposalText(v) {
+  const lines = [];
+  if (v.typ === "notiz") lines.push(`Notiz zu „${v.modul}“ am ${fmtD(parseIso(v.datum))}:`, `„${v.text}“`);
+  else if (v.typ === "termin_ausfall") lines.push(`Vorlesung „${v.modul}“ am ${fmtD(parseIso(v.von))} als ausgefallen eintragen.`);
+  else if (v.typ === "termin_verschieben") lines.push(`Vorlesung „${v.modul}“ vom ${fmtD(parseIso(v.von))} auf ${v.ersatz_datum ? fmtD(parseIso(v.ersatz_datum)) : "einen neuen Termin"} verschieben.`);
+  else if (v.typ === "termin_wiederherstellen") lines.push(`Vorlesung „${v.modul}“ am ${fmtD(parseIso(v.von))} wiederherstellen.`);
+  else if (v.typ === "erledigt") { const t = state.todos.find((x) => x.id === v.ziel_id); lines.push(`„${t ? t.title : v.ziel_id}“ als erledigt markieren.`); }
+  else if (v.typ === "verschieben") { const t = state.todos.find((x) => x.id === v.ziel_id); lines.push(`„${t ? t.title : v.ziel_id}“ auf ${v.datum ? fmtD(parseIso(v.datum)) : "einen neuen Tag"} verschieben.`); }
+  else if (v.art === "erinnerung") lines.push(`Erinnerung „${v.titel}“${v.datum ? ` am ${fmtD(parseIso(v.datum))}` : ""} um ${v.uhrzeit || "08:00"}${v.wiederholung && v.wiederholung !== "einmal" ? " (wiederholt)" : ""}.`);
+  else lines.push(`Neue ${CAT_LABEL[v.art] || "Aufgabe"}: „${v.titel}“ am ${fmtD(parseIso(v.datum || iso(new Date())))}${v.uhrzeit ? ` um ${v.uhrzeit}` : ""}${v.modul ? ` · ${v.modul}` : ""}.`);
+  if (v.modul && !state.modules[v.modul]) lines.push("", `Hinweis: „${v.modul}“ gibt es noch nicht und wird neu angelegt.`);
+  if (v.titel && v.datum && state.todos.some((t) => !t.done && t.title.trim().toLowerCase() === String(v.titel).trim().toLowerCase() && t.date === v.datum)) {
+    lines.push("", "Hinweis: Eine gleichnamige offene Aufgabe gibt es an diesem Tag schon.");
+  }
+  return lines.join("\n") + "\n\nÜbernehmen?";
+}
+
 async function kiChatAnlegen(id) {
   const m = kiChatMsgs.find((x) => String(x.id) === String(id));
   const v = m && m.vorschlag;
   if (!v || v.erledigt) return;
+  const problem = kiProposalProblem(v);
+  if (problem) { appAlert(problem); return; }
+  if (!(await appConfirm(kiProposalText(v), "Übernehmen"))) return;
   let ziel = {};
   if (["termin_ausfall", "termin_verschieben", "termin_wiederherstellen", "notiz"].includes(v.typ)) {
     if (v.typ === "notiz") {
@@ -1399,6 +1479,29 @@ const DESIGN_KEYS = ["dark", "colors", "plan", "zoomY", "dash", "presets"];
 let pendingImport = null;
 const pickDesign = (s) => Object.fromEntries(DESIGN_KEYS.filter((k) => k in s).map((k) => [k, s[k]]));
 const pickRest = (s) => Object.fromEntries(Object.entries(s).filter(([k]) => !DESIGN_KEYS.includes(k)));
+
+// Einen der automatisch gesicherten lokalen Stände zurückholen
+function restoreLocalStand(t) {
+  const s = readStands().find((x) => x.t === t);
+  if (!s) { showToast("Dieser Stand ist nicht mehr vorhanden."); return; }
+  let parsed;
+  try { parsed = JSON.parse(s.data); } catch (err) {
+    console.error("Stand lesen", err);
+    appAlert("Dieser Stand ist beschädigt und lässt sich nicht laden.");
+    return;
+  }
+  const cur = snapshot();
+  state = normalize(parsed);
+  state.history = [...(state.history || []), cur].slice(-HISTORY_MAX);
+  state.future = [];
+  state.updatedAt = Date.now();
+  lastSnap = snapshot();
+  saveLocal();
+  storeStand("Wiederhergestellt", true);
+  scheduleCloud();
+  render();
+  showToast("Lokaler Stand wiederhergestellt");
+}
 
 // Vor dem Speichern wählen, was ins Backup soll
 function exportBackup() {

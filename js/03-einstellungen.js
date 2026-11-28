@@ -108,7 +108,9 @@ function settingsPages() {
       </form></div>`,
     `<div class="card"><h3>Stundenplan-Datei</h3>
       <p class="muted" style="margin-top:0">Ersetzt den bisherigen Stundenplan. Module werden automatisch angelegt, vorhandene Einträge bleiben erhalten. Aktuell: ${state.events.length} Termine.</p>
-      <input type="file" accept=".ics,text/calendar" data-change="ics"></div>`,
+      <input type="file" accept=".ics,text/calendar" data-change="ics">
+      <div style="margin-top:12px"><button class="btn ghost" data-act="icsexport">Kalender exportieren (.ics)</button></div>
+      <p class="muted" style="margin-bottom:0">Zum Importieren oder Abonnieren im Handy-Kalender.</p></div>`,
     `<div class="card"><h3>Anzeige</h3>
       <label class="muted" style="display:block;margin-bottom:6px">Kopfzeile: Normal zeigt Wochentag und Datum, Kompakt nur den Wochentag</label>
       ${btns([["normal", "Normal"], ["kompakt", "Kompakt"]], s.planHead === "kompakt" ? "kompakt" : "normal", "headset")}
@@ -141,6 +143,8 @@ function settingsPages() {
       </div>
       <label class="muted" style="display:block;margin-top:14px">Backup wiederherstellen</label>
       <input type="file" accept=".json,application/json" data-change="import"></div>`,
+    standSection(),
+    diagnoseSection(),
     `<div class="card"><h3>Cloud-Sync (Supabase)</h3>${cloudSection()}</div>`,
     trashSection(),
     `<div class="card"><h3>Alles zurücksetzen</h3>
@@ -148,6 +152,42 @@ function settingsPages() {
       <button class="btn danger" data-act="resetall">Alle Daten zurücksetzen</button></div>`,
   ].join("");
   return pages;
+}
+
+// Lokale Stände: automatische Sicherheitskopien dieses Geräts
+function standSection() {
+  const stands = readStands().slice().reverse();
+  const when = (t) => new Date(t).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const rows = stands.map((s) => `<div class="listrow">
+      <div class="grow"><b>${when(s.t)} · ${esc(s.reason || "Änderung")}</b>
+        <div class="muted">${Math.max(1, Math.round(s.data.length / 1024))} KB</div></div>
+      <button class="btn ghost" data-act="standrestore" data-t="${s.t}">Wiederherstellen</button>
+    </div>`).join("");
+  return `<div class="card"><h3>Letzte lokale Stände</h3>
+    <p class="muted" style="margin-top:0">Automatische Sicherheitskopien auf diesem Gerät, bevor die Cloud etwas ersetzt. Die letzten ${STAND_MAX} bleiben erhalten.</p>
+    ${rows || `<div class="muted">Noch keine Sicherung angelegt.</div>`}
+  </div>`;
+}
+
+// Übersicht und Selbsttest: Zahlen, Speicher, letzter Abgleich
+function diagnoseSection() {
+  const info = typeof syncInfo === "function" ? syncInfo() : { at: 0, err: "", active: false };
+  const noteCount = Object.values(state.modules).reduce((n, m) => n + (m.notes || []).length, 0);
+  const topicCount = Object.values(state.modules).reduce((n, m) => n + (m.topics || []).length, 0);
+  const kb = Math.max(1, Math.round(JSON.stringify(state).length / 1024));
+  const at = info.at ? new Date(info.at).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "noch nicht";
+  return `<div class="card"><h3>Übersicht & Prüfung</h3>
+    <div class="muted" style="line-height:1.7">
+      ${state.events.length} Termine · ${state.todos.length} Aufgaben · ${Object.keys(state.modules).length} Module<br>
+      ${noteCount} Protokoll-Einträge · ${topicCount} Themen · ${(state.trash || []).length} im Papierkorb<br>
+      Speicherbedarf: ${kb} KB · lokale Stände: ${readStands().length}<br>
+      Letzter Abgleich: <b>${at}</b>${info.err ? ` · <span style="color:#f87171">Fehler: ${esc(info.err)}</span>` : ""}
+    </div>
+    <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
+      <button class="btn ghost" data-act="syncnow">Jetzt abgleichen</button>
+      <button class="btn ghost" data-act="reloadapp">App neu laden</button>
+    </div>
+  </div>`;
 }
 
 // Unterseiten der Benachrichtigungen
@@ -176,7 +216,40 @@ async function loadNotifyLog() {
     .limit(100);
   ui.nfLogBusy = false;
   ui.nfLog = error ? [] : (data || []);
+  loadTodaySent();
   render();
+}
+
+// Eigene Erinnerungen, die heute fällig waren, aber nachweislich nicht rausgingen
+function missedCustomToday() {
+  const now = new Date();
+  const day = iso(now);
+  if (todaySent.day !== day) return [];
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  return customList().filter((c) => {
+    if (!c.on) return false;
+    const due = c.date ? c.date === day : Array.isArray(c.days) && c.days.includes(now.getDay());
+    if (!due) return false;
+    const [h, m] = String(c.time || "").split(":").map(Number);
+    if (Number.isNaN(h)) return false;
+    return nowMin >= h * 60 + m + 120 && !todaySent.keys.has(`cu:${c.id}:${day}`);
+  });
+}
+
+// Zustand dieses Geräts: Berechtigung, Abo, letzte Nachricht
+function pushDiagHTML() {
+  const perm = typeof Notification === "undefined" ? "nicht verfügbar" : Notification.permission === "granted" ? "erlaubt" : Notification.permission === "denied" ? "blockiert" : "noch nicht erlaubt";
+  const last = ui.nfLog && ui.nfLog.length ? new Date(ui.nfLog[0].created_at).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "–";
+  const missed = missedCustomToday();
+  const bad = [];
+  if (perm === "blockiert") bad.push("Benachrichtigungen sind in den Browser-Einstellungen blockiert.");
+  if (pushState.checked && !pushState.active) bad.push("Auf diesem Gerät ist kein Push-Abo aktiv.");
+  return `<div class="card"><h3>Zustand</h3>
+    <div class="muted" style="line-height:1.7">Berechtigung: <b>${perm}</b><br>Push-Abo auf diesem Gerät: <b>${pushState.active ? "aktiv" : "nicht aktiv"}</b><br>Letzte gesendete Nachricht: <b>${last}</b></div>
+    ${bad.length ? `<div class="push-warn" style="margin-top:10px">${bad.map((b) => `<div>${b}</div>`).join("")}</div>` : ""}
+    ${missed.length ? `<div class="push-warn" style="margin-top:10px"><b>Heute nicht gesendet:</b>${missed.map((c) => `<div>${esc(c.title)} · ${esc(c.time)}</div>`).join("")}</div>` : ""}
+    <div style="margin-top:10px"><button class="btn ghost" data-act="pushcheck">Jetzt prüfen</button></div>
+  </div>`;
 }
 
 function notifyLogHTML() {
@@ -185,9 +258,10 @@ function notifyLogHTML() {
     loadNotifyLog();
     return `<p class="muted">Lade …</p>`;
   }
-  if (!ui.nfLog.length) return `<p class="muted">Noch keine Nachrichten verschickt.</p>`;
+  const diag = pushDiagHTML();
+  if (!ui.nfLog.length) return diag + `<p class="muted">Noch keine Nachrichten verschickt.</p>`;
   const when = (t) => new Date(t).toLocaleString("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-  return `<div class="card" style="padding:0;overflow:hidden">${ui.nfLog.map((r) =>
+  return diag + `<div class="card" style="padding:0;overflow:hidden">${ui.nfLog.map((r) =>
     `<div class="listrow" style="align-items:flex-start"><div class="grow"><b>${esc(r.title)}</b><div class="muted" style="white-space:pre-line;font-size:13px">${esc(r.body || "")}</div></div><span class="muted" style="font-size:12px;white-space:nowrap">${when(r.created_at)}</span></div>`).join("")}</div>`;
 }
 

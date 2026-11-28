@@ -145,8 +145,9 @@ async function cloudSync(opts) {
       if (!sameVal(merged, local)) {
         // Während des Abrufs hat sich hier etwas geändert: erst den neuen Stand abgleichen
         if (!sameVal(docForCloud(state), local)) { syncing = false; syncAgain = true; return cloudSync(); }
-        // Sicherheitsnetz: den bisherigen Stand dieses Geräts einmal ablegen, bevor er ersetzt wird
+        // Sicherheitsnetz: den bisherigen Stand dieses Geräts ablegen, bevor er ersetzt wird
         try { localStorage.setItem("studienplaner-vor-abgleich", JSON.stringify(local)); } catch (_) {}
+        storeStand("Vor Abgleich", true);
         state = normalize(merged);
         lastSnap = snapshot();
         saveLocal();
@@ -168,6 +169,7 @@ async function cloudSync(opts) {
     syncBase = JSON.parse(JSON.stringify(core));
     try { localStorage.setItem(SYNC_BASE_LS, JSON.stringify(syncBase)); } catch {}
     lastSyncErr = "";
+    lastSyncAt = Date.now();
     setStatus("synchron");
   } catch (err) {
     // Fehler nicht verschlucken: Grund merken, einmal anzeigen, im Konsolen-Log behalten
@@ -198,6 +200,9 @@ function scheduleCloud() {
 // den neuen Stand erst nach einem Neuladen. Jetzt wird beim Zurückkehren, beim Fokuswechsel,
 // nach „online“ und einmal pro Minute im Vordergrund abgeglichen.
 let lastSyncErr = "";
+let lastSyncAt = 0;
+// Für die Anzeige in den Einstellungen: wann zuletzt abgeglichen wurde und ob es ein Problem gab
+function syncInfo() { return { at: lastSyncAt, err: lastSyncErr, active: !!session }; }
 let autoSyncRetry = 0;
 let lastFocusSync = 0;
 // Ein offenes Fenster oder ein Feld mit Fokus darf nicht unter der Hand neu gezeichnet werden
@@ -873,6 +878,18 @@ async function disablePush() {
 let swRegError = null;
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch((e) => { swRegError = e; console.error("sw register", e); });
+  // Eine neue Fassung wird im Hintergrund geladen. Der offene Tab läuft aber weiter mit dem alten Code,
+  // bis er neu geladen wird — deshalb einmal deutlich Bescheid sagen (nicht bei der ersten Installation).
+  let hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController) { hadController = true; return; }
+    showToast("Neue Version geladen. Lade die App einmal neu, damit sie gilt.", 15000);
+  });
+  // Beim Zurückkehren in die App nach einer neuen Fassung suchen lassen
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    navigator.serviceWorker.getRegistration().then((reg) => reg && reg.update()).catch(() => {});
+  });
 }
 
 // ---------- Kalender: To-dos per Ziehen auf einen anderen Tag verschieben ----------

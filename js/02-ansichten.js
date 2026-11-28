@@ -201,8 +201,13 @@ function viewDashboard() {
   const nextCard = nextDeadlineCard();
   const rueckCard = rueckblickCard();
   const nowCard = nowLectureHTML(now);
-  const flow = `${nowCard ? `<div style="margin-bottom:18px">${nowCard}</div>` : ""}<div style="margin-bottom:18px">${nextCard}</div><div class="dash-main">${planCard}<div class="dash-side">${todoCard}${countCard}</div></div><div style="margin-top:18px">${mensaCard}</div><div style="margin-top:18px">${rueckCard}</div><div style="margin-top:18px">${linksCard}</div>`;
-  h += searchBtnHTML() + laid("dash", [
+  // Am Handy stehen Stundenplan und To-Dos zuerst; Mensa, Rückblick und Links liegen hinter einem Knopf.
+  const isPhone = window.innerWidth < 800;
+  const folded = isPhone && !ui.dashMore;
+  const extraHtml = `<div style="margin-top:18px">${mensaCard}</div><div style="margin-top:18px">${rueckCard}</div><div style="margin-top:18px">${linksCard}</div>`;
+  const moreBtn = `<div style="margin-top:18px"><button class="btn ghost" data-act="dashmore" style="width:100%">Mensa, Rückblick und Links ${folded ? "anzeigen" : "ausblenden"}</button></div>`;
+  const flow = `${nowCard ? `<div style="margin-bottom:18px">${nowCard}</div>` : ""}<div class="dash-main">${planCard}<div class="dash-side">${todoCard}${countCard}</div></div><div style="margin-top:18px">${nextCard}</div>${folded ? "" : extraHtml}${moreBtn}`;
+  const items = [
     { id: "now", w: 12, h: 4, html: nowCard },
     { id: "plan", w: 7, nw: 7, h: 20, html: planCard },
     { id: "todo", w: 5, nw: 5, h: 12, html: todoCard },
@@ -211,7 +216,11 @@ function viewDashboard() {
     { id: "mensa", w: 5, h: 8, html: mensaCard },
     { id: "rueck", w: 7, h: 8, html: rueckCard },
     ...linksItems(),
-  ], flow);
+  ];
+  const foldedOut = new Set(["mensa", "rueck", ...(state.cards || []).map((c) => "card-" + c.id)]);
+  const shown = folded ? items.filter((it) => !foldedOut.has(it.id)) : items;
+  h += searchBtnHTML() + laid("dash", shown, flow);
+  if (folded && layScopeSaved("dash")) h += moreBtn;
   return h;
 }
 
@@ -1196,6 +1205,44 @@ function todoRow(t) {
   </div>`;
 }
 
+// ---------- Noten & ECTS ----------
+const GRADE_OK = (g) => Number.isFinite(Number(g)) && Number(g) >= 1 && Number(g) <= 5;
+const fmtGrade = (g) => (GRADE_OK(g) ? Number(g).toFixed(1).replace(".", ",") : "–");
+function gradeStats() {
+  const rows = Object.entries(state.modules)
+    .filter(([, m]) => GRADE_OK(m.grade))
+    .map(([name, m]) => ({ name, grade: Number(m.grade), ects: Number(m.ects) > 0 ? Number(m.ects) : 0, color: m.color }));
+  const withEcts = rows.filter((r) => r.ects > 0);
+  const avg = withEcts.length
+    ? withEcts.reduce((n, r) => n + r.grade * r.ects, 0) / withEcts.reduce((n, r) => n + r.ects, 0)
+    : (rows.length ? rows.reduce((n, r) => n + r.grade, 0) / rows.length : 0);
+  return { rows: rows.sort((a, b) => b.grade - a.grade), avg, ects: rows.reduce((n, r) => n + r.ects, 0) };
+}
+function gradeOverviewHTML() {
+  const g = gradeStats();
+  if (!g.rows.length) return "";
+  return `<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px">
+      <h3 style="margin:0">Noten & ECTS</h3>
+      <div><b style="font-size:20px">Ø ${fmtGrade(g.avg)}</b><span class="muted"> · ${g.ects} ECTS</span></div>
+    </div>
+    <div class="muted" style="margin-top:6px">Mit ECTS gewichtet. Noten trägst du im jeweiligen Modul ein.</div>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px">${g.rows.map((r) =>
+      `<button class="btn ghost" data-act="mopen" data-m="${enc(r.name)}" style="border-color:${r.color}">${esc(r.name)} · ${fmtGrade(r.grade)}${r.ects ? ` · ${r.ects} ECTS` : ""}</button>`
+    ).join("")}</div></div>`;
+}
+function gradeCardHTML(name, m) {
+  const n = enc(name);
+  return `<div class="card"><h3>Leistung</h3>
+    <div class="grid2">
+      <div><label class="muted">Note (1,0–5,0)</label>
+        <input type="number" inputmode="decimal" min="1" max="5" step="0.1" placeholder="noch offen" value="${GRADE_OK(m.grade) ? m.grade : ""}" data-change="grade" data-f="grade" data-m="${n}"></div>
+      <div><label class="muted">ECTS</label>
+        <input type="number" inputmode="numeric" min="0" max="60" step="1" placeholder="z. B. 5" value="${Number(m.ects) > 0 ? m.ects : ""}" data-change="grade" data-f="ects" data-m="${n}"></div>
+    </div>
+    <p class="muted" style="margin-bottom:0">Leer lassen, solange die Note offen ist. Die Übersicht steht oben in den Protokollen.</p>
+  </div>`;
+}
+
 // ---------- Vorlesungs-Protokolle ----------
 function viewModules() {
   if (ui.modOpen && state.modules[ui.modOpen]) return viewModuleDetail(ui.modOpen);
@@ -1223,8 +1270,9 @@ function viewModules() {
     return h;
   }
 
-  const visible = allNames.filter(moduleHasEvents);
-  const hidden = allNames.filter((n) => !moduleHasEvents(n));
+  const archived = allNames.filter((n) => state.modules[n].archived);
+  const visible = allNames.filter((n) => !state.modules[n].archived && moduleHasEvents(n));
+  const hidden = allNames.filter((n) => !state.modules[n].archived && !moduleHasEvents(n));
 
   // Art einer Veranstaltung aus dem Namen: Tutorium, Übung oder Vorlesung
   const kf = ui.modKind || "alle";
@@ -1232,7 +1280,8 @@ function viewModules() {
   const kindLabel = { vl: "Vorlesungen", ueb: "Übungen", tut: "Tutorien" };
   const kindChip = (v, label) => `<button class="btn ${kf === v ? "" : "ghost"}" data-act="modkind" data-v="${v}">${label}</button>`;
   h += `<div class="row chip-row" style="gap:6px;margin-bottom:10px">${kindChip("alle", "Alle")}${kindChip("vl", "Vorlesungen")}${kindChip("ueb", "Übungen")}${kindChip("tut", "Tutorien")}</div>`;
-  h += `<div class="row" style="justify-content:flex-end;margin-bottom:10px"><label class="row" style="font-size:14px"><input type="checkbox" data-act="showhidden" ${ui.showHidden ? "checked" : ""}> Ausgeblendete anzeigen</label></div>`;
+  h += `<div class="row" style="justify-content:flex-end;margin-bottom:10px;gap:14px;flex-wrap:wrap"><label class="row" style="font-size:14px"><input type="checkbox" data-act="showhidden" ${ui.showHidden ? "checked" : ""}> Ausgeblendete anzeigen</label>${archived.length ? `<label class="row" style="font-size:14px"><input type="checkbox" data-act="showarchive" ${ui.showArchived ? "checked" : ""}> Archiv (${archived.length})</label>` : ""}</div>`;
+  h += gradeOverviewHTML();
 
   if (!visible.length && !(ui.showHidden && hidden.length)) {
     return h + `<div class="card muted">Noch keine Protokolle. Ein Protokoll entsteht, sobald du dazu eine Notiz oder ein Thema anlegst.</div>`;
@@ -1248,6 +1297,10 @@ function viewModules() {
   if (ui.showHidden && hidden.length) {
     h += `<h4 style="margin-top:18px">Ausgeblendet (keine Termine im Stundenplan)</h4><div class="dash-grid">` +
       hidden.map((name) => cardHTML(name, true)).join("") + `</div>`;
+  }
+  if (ui.showArchived && archived.length) {
+    h += `<h4 style="margin-top:18px">Archiv</h4><div class="dash-grid">` +
+      archived.map((name) => cardHTML(name, true)).join("") + `</div>`;
   }
   return h;
 }
@@ -1275,6 +1328,7 @@ function openModuleMenu(name) {
     <div class="menu-list">
       <button class="btn" data-act="mkind" data-m="${n}">Kategorie: ${KIND_LABEL[modKindOf(name)]} ändern</button>
       <button class="btn" data-act="mexport" data-m="${n}">Als Textdatei speichern</button>
+      <button class="btn" data-act="marchive" data-m="${n}">${state.modules[name] && state.modules[name].archived ? "Aus dem Archiv holen" : "Archivieren"}</button>
       <button class="btn" data-act="medit" data-m="${n}">Bearbeiten (Farbe)</button>
       <button class="btn danger" data-act="mtrash" data-m="${n}">In den Papierkorb</button>
     </div>
@@ -1369,12 +1423,13 @@ function viewModuleDetail(name) {
       <div class="row">
         <button class="btn ghost back-btn" data-act="mback" title="Zurück">${ICON.back}</button>
         <div class="grow"><div class="mod-title" style="color:${m.color}">${esc(name)}</div>
-          <div class="muted">${done} von ${total} Themen fertig</div></div>
+          <div class="muted">${done} von ${total} Themen fertig${m.archived ? " · archiviert" : ""}${GRADE_OK(m.grade) ? ` · Note ${fmtGrade(m.grade)}` : ""}</div></div>
         <button class="btn ghost menu-btn" data-act="mmenu" data-m="${n}" title="Optionen">${ICON.more}</button>
       </div>
       <div class="progress"><div style="width:${pct}%;background:${m.color}"></div></div>
     </div>
     ${linksCardHTML(name, m)}
+    ${gradeCardHTML(name, m)}
     <div class="card">
       <div class="sec-title">Themen</div>
       <form data-form="topic" data-m="${n}" class="row quick-row">
