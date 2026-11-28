@@ -520,12 +520,18 @@ function weekHeadHTML(mon, dayCount, today, compact = "", corner = "") {
   };
   return `<div class="plan-days plan-days-week${compact}"><div class="plan-topspacer">${corner}</div><div class="plan-dwrap">${pagesGroup((k) => `<div class="plan-dheads" style="grid-template-columns:repeat(${dayCount}, minmax(0, 1fr));">${cellsOf(addDays(mon, k * 7))}</div>`)}</div></div>`;
 }
-// Ein Knopf für die Stundenplan-Einstellungen, außerhalb des Bereichs, der beim Wischen verschoben wird
+// Knöpfe außerhalb des Bereichs, der beim Wischen verschoben wird:
+// Stundenplan = Einstellungen, Kalender = neuer Eintrag (bisher nur über Tag → Tagesfenster → „+ Eintrag“)
 function syncPlanFab() {
   const old = document.getElementById("planFab");
   const want = ui.tab === "stundenplan" && !ui.layEdit;
-  if (!want) { if (old) old.remove(); return; }
-  if (!old) document.body.insertAdjacentHTML("beforeend", `<button id="planFab" class="plan-fab" data-act="planmenu" title="Einstellungen">${ICON.more}</button>`);
+  if (!want) { if (old) old.remove(); }
+  else if (!old) document.body.insertAdjacentHTML("beforeend", `<button id="planFab" class="plan-fab" data-act="planmenu" title="Einstellungen">${ICON.more}</button>`);
+
+  const cadd = document.getElementById("calFab");
+  const wantCal = ui.tab === "kalender" && !ui.layEdit;
+  if (!wantCal) { if (cadd) cadd.remove(); }
+  else if (!cadd) document.body.insertAdjacentHTML("beforeend", `<button id="calFab" class="plan-fab fab-plus" data-act="tnew" title="Neuer Eintrag" aria-label="Neuer Eintrag">+</button>`);
 }
 // Einträge, die an einem Tag liegen (auch Zeiträume über mehrere Tage)
 function todosOn(k) {

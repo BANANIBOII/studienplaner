@@ -311,7 +311,7 @@ document.addEventListener("click", async (e) => {
       clearModalQuiet();
       render();
       break;
-    case "tnew": openTodoModal(null, ui.selDate); break;
+    case "tnew": openTodoModal(null, ui.selDate || iso(new Date())); break;
     case "tnewday": openTodoModal(null, el.dataset.d); break;
     case "exportdata": exportData(); break;
     case "pushon": enablePush(); break;
