@@ -713,24 +713,103 @@ function quickDays(f, v) {
 
 function openSearch() {
   openModal(`<h3>Suchen</h3>
-    <input type="search" data-qsearch="1" placeholder="Termine, To-Dos, Module, Einstellungen …" style="width:100%;margin-bottom:10px">
+    <input type="search" data-qsearch="1" placeholder="Module, Mitschriften, To-Dos, Termine …" style="width:100%;margin-bottom:10px">
     <div id="qsRes"><p class="muted">Tippe einen Begriff ein.</p></div>`);
   setTimeout(() => { const i = document.querySelector('[data-qsearch]'); if (i) i.focus(); }, 0);
 }
 
+// Volltextsuche: Module, Mitschriften, Themen, To-Dos, Termine, Karten und Einstellungen.
+// Treffer werden mit Kontext und hervorgehobenem Begriff angezeigt.
 function searchResultsHTML(q) {
   q = (q || "").trim().toLowerCase();
-  if (!q) return `<p class="muted">Tippe einen Begriff ein.</p>`;
-  const hit = (s) => (s || "").toLowerCase().includes(q);
-  const out = [];
-  Object.keys(state.modules).filter((n) => hit(n)).forEach((n) => out.push(
-    `<button class="listbtn" data-act="qaopen" data-k="mod" data-id="${enc(n)}"><b>${esc(n)}</b><span class="muted">Protokoll</span></button>`));
-  state.todos.filter((t) => hit(t.title) || hit(t.desc)).forEach((t) => out.push(
-    `<button class="listbtn" data-act="qaopen" data-k="todo" data-id="${t.id}"><b>${esc(t.title)}</b><span class="muted">${t.date ? fmtD(parseIso(t.date)) : "ohne Datum"}</span></button>`));
-  state.events.filter((e) => hit(e.name) || hit(e.room)).forEach((e) => out.push(
-    `<button class="listbtn" data-act="qaopen" data-k="ev" data-id="${e.id}"><b>${esc(e.name)}</b><span class="muted">${fmtD(parseIso(e.date))} ${fmtMin(e.start)}</span></button>`));
-  SETTINGS_LIST.filter((x) => hit(x.t) || hit(x.w)).forEach((x) => out.push(
-    `<button class="listbtn" data-act="qaopen" data-k="set" data-id="${x.k}"><b>${esc(x.t)}</b><span class="muted">Einstellungen</span></button>`));
-  return out.slice(0, 40).join("") || `<p class="muted">Nichts gefunden.</p>`;
+  if (!q) return `<p class="muted">Gesucht wird in Modulen, Mitschriften, Themen, To-Dos, Terminen, Karten und Einstellungen.</p>`;
+  const hit = (s) => String(s ?? "").toLowerCase().includes(q);
+  const rx = new RegExp("(" + q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig");
+  const hl = (s) => esc(s).replace(rx, "<mark>$1</mark>");
+  const flat = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+  const snip = (s, n = 110) => {
+    const t = flat(s);
+    const i = t.toLowerCase().indexOf(q);
+    const from = i > 40 ? i - 40 : 0;
+    const cut = t.slice(from, from + n);
+    return (from ? "… " : "") + cut + (from + cut.length < t.length ? " …" : "");
+  };
+  const row = (act, attrs, title, sub, block) => `<button class="listbtn" data-act="${act}" ${attrs}${block ? ' style="display:block"' : ""}><b>${title}</b><span class="muted"${block ? ' style="display:block;margin-top:3px;white-space:normal"' : ""}>${sub}</span></button>`;
+  const groups = [];
+  let count = 0;
+  const group = (title, rows) => {
+    if (!rows.length) return;
+    count += rows.length;
+    groups.push(`<div class="card"><h4 style="margin-top:0">${title} <span class="muted" style="font-weight:400">${rows.length}</span></h4>${rows.slice(0, 12).join("")}</div>`);
+  };
+
+  // Module: Name, Thema oder Mitschrift passt
+  const modRows = [];
+  for (const [name, m] of Object.entries(state.modules)) {
+    const inName = hit(name);
+    const topicHit = (m.topics || []).find((t) => hit(t.title));
+    const noteHit = (m.notes || []).find((n) => hit(n.done) || hit(n.todo));
+    if (!inName && !topicHit && !noteHit) continue;
+    const why = inName ? "Modul" : topicHit ? `Thema: ${flat(topicHit.title)}` : `Mitschrift${noteHit.date ? " · " + fmtD(parseIso(noteHit.date)) : ""}`;
+    modRows.push(row("qaopen", `data-k="mod" data-id="${enc(name)}"`, hl(name), esc(why)));
+  }
+  group("Module", modRows);
+
+  // Mitschriften: Text und „noch zu lernen“
+  const noteRows = [];
+  for (const [name, m] of Object.entries(state.modules)) {
+    for (const n of m.notes || []) {
+      if (!hit(n.done) && !hit(n.todo)) continue;
+      const txt = hit(n.done) ? n.done : "Noch zu lernen: " + n.todo;
+      noteRows.push(row("qaopen", `data-k="note" data-id="${n.id}" data-m="${enc(name)}"`,
+        `${hl(name)}${n.date ? ` <span class="muted" style="font-weight:400">${fmtD(parseIso(n.date))}</span>` : ""}`,
+        hl(snip(txt)), true));
+    }
+  }
+  group("Mitschriften", noteRows);
+
+  // Themen
+  const topicRows = [];
+  for (const [name, m] of Object.entries(state.modules)) {
+    for (const t of m.topics || []) {
+      if (!hit(t.title)) continue;
+      topicRows.push(row("qaopen", `data-k="topic" data-id="${t.id}" data-m="${enc(name)}"`, hl(t.title),
+        `${esc(name)} · ${t.done ? "erledigt" : "offen"}`));
+    }
+  }
+  group("Themen", topicRows);
+
+  // To-Dos (Titel, Beschreibung, Modul, Unteraufgaben)
+  const todoRows = [];
+  for (const t of state.todos) {
+    if (!hit(t.title) && !hit(t.desc) && !hit(t.module) && !(t.subs || []).some((s) => hit(s.title))) continue;
+    const sub = [t.date ? fmtD(parseIso(t.date)) : "ohne Datum", t.time, t.module].filter(Boolean).join(" · ");
+    const extra = !hit(t.title) && (hit(t.desc) || (t.subs || []).some((s) => hit(s.title)))
+      ? ` · ${hl(snip(t.desc || (t.subs || []).map((s) => s.title).join(" ")))}` : "";
+    todoRows.push(row("qaopen", `data-k="todo" data-id="${t.id}"`, hl(t.title), hl(sub) + extra));
+  }
+  group("To-Dos", todoRows);
+
+  // Termine (Name, Raum, Beschreibung)
+  const evRows = [];
+  for (const e of state.events) {
+    if (!hit(e.name) && !hit(e.room) && !hit(e.desc)) continue;
+    const sub = `${fmtD(parseIso(e.date))} ${fmtMin(e.start)}${e.room ? " · " + e.room : ""}`;
+    evRows.push(row("qaopen", `data-k="ev" data-id="${e.id}"`, hl(e.name), hl(snip(sub))));
+  }
+  group("Termine", evRows);
+
+  // Eigene Karten
+  const cardRows = (state.cards || []).filter((c) => hit(c.title) || hit(c.url) || hit(c.note))
+    .map((c) => row("qaopen", `data-k="card" data-id="${c.id}"`, hl(c.title), hl(snip(c.url || c.note || "Karte")), true));
+  group("Karten", cardRows);
+
+  // Einstellungen
+  const setRows = SETTINGS_LIST.filter((x) => hit(x.t) || hit(x.d) || hit(x.w))
+    .map((x) => row("qaopen", `data-k="set" data-id="${x.k}"`, hl(x.t), hl(x.d) || "Einstellungen"));
+  group("Einstellungen", setRows);
+
+  if (!groups.length) return `<p class="muted">Nichts gefunden für „${esc(q)}“.</p>`;
+  return `<p class="muted" style="margin:0 0 10px">${count} Treffer für „${esc(q)}“</p>${groups.join("")}`;
 }
 

@@ -1559,3 +1559,9 @@ html, body { touch-action: pan-x pan-y; }
   .calstack .month { gap: 3px; }
   .calstack .mday { padding: 5px 4px; border-radius: 9px; }
 }
+
+/* ===== Suchtreffer =====
+   Der gesuchte Begriff wird hervorgehoben; die Farbe kommt aus dem Design,
+   damit es in Hell und Dunkel lesbar bleibt. */
+mark { background: color-mix(in srgb, var(--accent) 32%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+.listbtn .muted mark { color: inherit; }

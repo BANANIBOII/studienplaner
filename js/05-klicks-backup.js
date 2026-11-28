@@ -482,6 +482,9 @@ document.addEventListener("click", async (e) => {
       const key = dec(el.dataset.id);
       closeModal();
       if (k === "mod") { ui.tab = "protokolle"; ui.modOpen = key; ui.topicOpen = null; commit(); window.scrollTo(0, 0); }
+      else if (k === "note") { ui.tab = "protokolle"; ui.modOpen = dec(el.dataset.m); ui.topicOpen = null; commit(); window.scrollTo(0, 0); }
+      else if (k === "topic") { ui.tab = "protokolle"; ui.modOpen = dec(el.dataset.m); ui.topicOpen = key; commit(); window.scrollTo(0, 0); }
+      else if (k === "card") openCardModal(key);
       else if (k === "todo") openTodoModal(key);
       else if (k === "ev") openEventEdit(key);
       else if (k === "set") { ui.tab = "einstellungen"; ui.setPage = key; ui.nfOnly = null; commit(); }
