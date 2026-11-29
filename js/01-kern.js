@@ -1186,8 +1186,13 @@ function renderNow() {
   }
   const subEl = document.querySelector(".topbar-sub");
   if (subEl) subEl.textContent = topbarSub();
-  const initEl = document.querySelector(".profile-init");
-  if (initEl) initEl.textContent = session && session.user && session.user.email ? session.user.email.charAt(0).toUpperCase() : "S";
+  const accountMail = session && session.user && session.user.email ? session.user.email : "";
+  const accountInit = accountMail ? accountMail.charAt(0).toUpperCase() : "S";
+  document.querySelectorAll(".profile-init").forEach((el) => (el.textContent = accountInit));
+  document.querySelectorAll(".side-profile-mail").forEach((el) => {
+    el.textContent = accountMail ? accountMail.split("@")[0] : "Nur auf diesem Gerät";
+    el.title = accountMail || "";
+  });
   syncPlanFab();
   syncTabBadge();
   // Einblenden nur beim Wechsel des Reiters, nicht bei jedem Haken oder Klick

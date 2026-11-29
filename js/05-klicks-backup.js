@@ -95,6 +95,7 @@ document.addEventListener("click", async (e) => {
       closeModal();
       if (v === "einstellungen") { ui.tab = "einstellungen"; ui.setPage = null; ui.nfOnly = null; render(); window.scrollTo(0, 0); }
       else if (v === "layout") { ui.layEdit = true; render(); }
+      else if (v === "navside") toggleNavSide();
       else if (v === "undo") undo();
       else if (v === "redo") redo();
       else if (v === "logout") { if (await appConfirm("Wirklich abmelden? Deine Daten bleiben in der Cloud und sind nach dem Anmelden wieder da.", "Abmelden")) cloudSignOut(); }
@@ -261,13 +262,7 @@ document.addEventListener("click", async (e) => {
       render(); break;
     case "calfilter": ui.calFilter = el.dataset.v; render(); break;
     case "modkind": ui.modKind = el.dataset.v; render(); break;
-    case "navside": {
-      // Schaltfläche: wechselt die Reiterleiste; ohne Wahl ist sie links am PC und unten am Handy
-      const wide = window.matchMedia("(min-width: 760px) and (orientation: landscape), (min-width: 1100px)").matches;
-      const effective = state.settings.navSide || (wide ? "left" : "bottom");
-      state.settings.navSide = effective === "left" ? "bottom" : "left";
-      commit(); break;
-    }
+    case "navside": toggleNavSide(); break;
     case "navset": state.settings.navSide = el.dataset.v; commit(); break;
     case "calmenu": openCalMenu(); break;
     case "checkset": state.settings.checkSide = el.dataset.v; commit(); break;
@@ -935,14 +930,26 @@ document.addEventListener("change", async (e) => {
   }
 });
 
-// KI-Knopf in der oberen Leiste: auf allen Seiten außer Einstellungen, nur wenn angemeldet
+// Reiterleiste: ohne Wahl links am PC und unten am Handy; der Knopf wechselt dorthin zurück
+function toggleNavSide() {
+  const wide = window.matchMedia("(min-width: 760px) and (orientation: landscape), (min-width: 1100px)").matches;
+  const effective = state.settings.navSide || (wide ? "left" : "bottom");
+  state.settings.navSide = effective === "left" ? "bottom" : "left";
+  commit();
+}
+
+// KI-Knopf in der oberen Leiste und in der Seitenleiste: auf allen Seiten außer Einstellungen, nur wenn angemeldet
 function kiFabSync() {
-  const b = document.getElementById("kiTop");
-  if (!b) return;
-  if (!b.dataset.ready) { b.innerHTML = ICON.spark; b.dataset.ready = "1"; }
-  b.hidden = ui.tab === "einstellungen" || !session;
+  const top = document.getElementById("kiTop");
+  if (top && !top.dataset.ready) { top.innerHTML = ICON.spark; top.dataset.ready = "1"; }
+  const hide = ui.tab === "einstellungen" || !session;
   const last = kiLastAnswer();
-  b.classList.toggle("has-unread", !!last && String(last.id) !== kiReadGet());
+  const unread = !!last && String(last.id) !== kiReadGet();
+  [top, document.getElementById("kiSide")].forEach((b) => {
+    if (!b) return;
+    b.hidden = hide;
+    b.classList.toggle("has-unread", unread);
+  });
 }
 
 // KI-Chat: Verlauf in der Tabelle ki_chat (nur eigene Zeilen), die Antworten kommen von der Funktion ki-chat
