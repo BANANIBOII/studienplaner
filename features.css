@@ -1656,11 +1656,7 @@ mark { background: color-mix(in srgb, var(--accent) 32%, transparent); color: in
 .sidebar > * { flex-shrink: 0; }
 
 /* ===== Layout bearbeiten: Reihenfolge am Handy =====
-   Schmale Fenster bekommen eine gestapelte Liste statt 12 Spalten; sortiert wird über den Dialog. */
-.lay-phone { display: flex; flex-direction: column; gap: 14px; margin-top: 10px; }
-.lay-phone .lcard { overflow: visible; }
-.lay-phone .lcard > .card { height: auto; margin: 0; }
-.lay-phone.lay-edit .lcard { cursor: default; touch-action: auto; }
+   Schmale Fenster sortieren die kompakten Abschnitte über den Dialog; das Raster bleibt für breite Fenster. */
 .lay-order-row { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .lay-order-row:last-child { border-bottom: 0; }
 .lay-order-row b { flex: 1; min-width: 0; overflow-wrap: anywhere; }

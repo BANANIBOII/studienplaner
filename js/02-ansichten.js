@@ -174,8 +174,9 @@ function dashFoldHTML(key, title, body) {
   </details>`;
 }
 
-// Reihenfolge der Dashboard-Karten für den Sortierdialog am Handy
-let dashItemIds = [];
+// Am Handy sortierbare Abschnitte des Dashboards (die „Mehr“-Klappen bleiben ein Block)
+const MOBILE_SECTIONS = ["now", "plan", "todo", "count", "next", "coach", "more"];
+let dashSectionIds = [];
 
 // Beim Überschreiten der Breite für die zweispaltige Ansicht neu rendern
 let dashWideNow = window.innerWidth >= 1200;
@@ -257,18 +258,33 @@ function viewDashboard() {
     { id: "rueck", w: 7, h: 8, html: rueckCard },
     ...linksItems(),
   ];
-  // Am Handy: eigene Reihenfolge als gestapelte Karten; ohne eigene Reihenfolge die gewohnte Ansicht.
-  const order = state.settings.dashOrder || [];
-  const orderedItems = [...items].filter((it) => it.html).sort((a, b) => {
-    const ra = order.indexOf(a.id), rb = order.indexOf(b.id);
-    return (ra < 0 ? 1e6 : ra) - (rb < 0 ? 1e6 : rb);
+  // Am Handy bleiben die kompakten Abschnitte und die „Mehr“-Klappen erhalten; nur ihre Reihenfolge ändert sich.
+  // Die Abschnitte werden dafür einzeln gerendert, aber mit denselben Handy-Regeln wie in der normalen Ansicht.
+  const mobileSections = {
+    now: nowCard ? `<div style="margin-bottom:18px">${nowCard}</div>` : "",
+    plan: `<div class="dash-main">${planCard}</div>`,
+    todo: `<div class="dash-main">${todoCard}</div>`,
+    count: `<div class="dash-main">${countCard}</div>`,
+    next: `<div style="margin-top:18px">${nextCard}</div>`,
+    coach: coachCard,
+    more: moreHTML,
+  };
+  const sectionIds = MOBILE_SECTIONS.filter((id) => mobileSections[id]);
+  // Alte Reihenfolgen (einzelne Karten) auf die Abschnitte übertragen: Mensa/Woche/Links gehören zu „Mehr“.
+  const rawOrder = state.settings.dashOrder || [];
+  const mapped = [];
+  rawOrder.forEach((id) => {
+    const sec = MOBILE_SECTIONS.includes(id) ? id : id === "mensa" || id === "rueck" || String(id).startsWith("card-") ? "more" : "";
+    if (sec && !mapped.includes(sec)) mapped.push(sec);
   });
-  dashItemIds = orderedItems.map((it) => it.id);
+  const hasOrder = rawOrder.some((id) => MOBILE_SECTIONS.includes(id));
+  const order = hasOrder
+    ? [...(sectionIds.includes("now") && !mapped.includes("now") ? ["now"] : []), ...mapped.filter((id) => sectionIds.includes(id)), ...sectionIds.filter((id) => !mapped.includes(id) && id !== "now")]
+    : sectionIds;
+  dashSectionIds = order;
   if (isPhone) {
-    // Ohne eigene Reihenfolge bleibt die gewohnte Handy-Ansicht stehen; im Bearbeiten-Modus kommt nur die Leiste dazu.
-    h += searchBtnHTML() + (order.length
-      ? `<div class="lay lay-phone${ui.layEdit ? " lay-edit" : ""}">${orderedItems.map((it) => `<div class="lcard" data-card="${esc(it.id)}">${it.html}</div>`).join("")}</div>`
-      : flow);
+    // Ohne eigene Reihenfolge bleibt die gewohnte Ansicht; im Bearbeiten-Modus kommt nur die Leiste dazu.
+    h += searchBtnHTML() + (hasOrder ? order.map((id) => mobileSections[id]).join("") : flow);
     return h;
   }
   h += searchBtnHTML() + laid("dash", items, flow);

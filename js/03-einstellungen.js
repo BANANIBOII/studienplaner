@@ -824,7 +824,7 @@ function layBarHTML() {
   return `<div class="card laybar">
     <div class="grow"><b>Layout bearbeiten</b>
       <div class="muted" style="font-size:13px">${narrow
-        ? "Karten über „Reihenfolge“ sortieren. Sie werden dann einzeln untereinander angezeigt."
+        ? "Abschnitte über „Reihenfolge“ sortieren; die Mehr-Klappen bleiben erhalten."
         : "Am Rand ziehen: Größe · in der Mitte ziehen: verschieben · einmal tippen: Zahlen eingeben"}</div></div>
     ${ui.tab === "dashboard" && narrow ? `<button class="btn ghost" data-act="layorder">Reihenfolge</button>` : ""}
     ${ui.tab === "dashboard" ? `<button class="btn ghost" data-act="cardnew">+ Karte</button>` : ""}
@@ -854,7 +854,7 @@ function openLayoutModal(scope, id) {
 
 // Reihenfolge am Handy: Liste mit Pfeilen statt 12-Spalten-Raster
 let layOrderDraft = null;
-const LAY_NAMES = { now: "Jetzt", plan: "Stundenplan", todo: "To-Dos", count: "Countdown", next: "Nächste Frist", coach: "Lerncoach", mensa: "Mensa", rueck: "Diese Woche" };
+const LAY_NAMES = { now: "Jetzt", plan: "Stundenplan", todo: "To-Dos", count: "Countdown", next: "Nächste Frist", coach: "Lerncoach", more: "Mehr · Mensa, Woche, Links" };
 function layCardName(id) {
   if (LAY_NAMES[id]) return LAY_NAMES[id];
   if (id.startsWith("card-")) {
@@ -872,7 +872,7 @@ function layOrderListHTML() {
   </div>`).join("");
 }
 function openLayOrder() {
-  layOrderDraft = dashItemIds.slice();
+  layOrderDraft = dashSectionIds.slice();
   openModal(`<h3>Reihenfolge</h3>
     <p class="muted" style="margin-top:0">Mit den Pfeilen sortieren. „Übernehmen“ speichert die Reihenfolge für dieses Gerät.</p>
     <div id="layOrderList">${layOrderListHTML()}</div>
