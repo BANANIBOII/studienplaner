@@ -174,6 +174,9 @@ function dashFoldHTML(key, title, body) {
   </details>`;
 }
 
+// Reihenfolge der Dashboard-Karten für den Sortierdialog am Handy
+let dashItemIds = [];
+
 // Beim Überschreiten der Breite für die zweispaltige Ansicht neu rendern
 let dashWideNow = window.innerWidth >= 1200;
 window.addEventListener("resize", () => {
@@ -254,6 +257,20 @@ function viewDashboard() {
     { id: "rueck", w: 7, h: 8, html: rueckCard },
     ...linksItems(),
   ];
+  // Am Handy: eigene Reihenfolge als gestapelte Karten; ohne eigene Reihenfolge die gewohnte Ansicht.
+  const order = state.settings.dashOrder || [];
+  const orderedItems = [...items].filter((it) => it.html).sort((a, b) => {
+    const ra = order.indexOf(a.id), rb = order.indexOf(b.id);
+    return (ra < 0 ? 1e6 : ra) - (rb < 0 ? 1e6 : rb);
+  });
+  dashItemIds = orderedItems.map((it) => it.id);
+  if (isPhone) {
+    // Ohne eigene Reihenfolge bleibt die gewohnte Handy-Ansicht stehen; im Bearbeiten-Modus kommt nur die Leiste dazu.
+    h += searchBtnHTML() + (order.length
+      ? `<div class="lay lay-phone${ui.layEdit ? " lay-edit" : ""}">${orderedItems.map((it) => `<div class="lcard" data-card="${esc(it.id)}">${it.html}</div>`).join("")}</div>`
+      : flow);
+    return h;
+  }
   h += searchBtnHTML() + laid("dash", items, flow);
   return h;
 }

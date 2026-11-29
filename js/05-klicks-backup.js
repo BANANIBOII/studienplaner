@@ -94,7 +94,7 @@ document.addEventListener("click", async (e) => {
       const v = el.dataset.v;
       closeModal();
       if (v === "einstellungen") { ui.tab = "einstellungen"; ui.setPage = null; ui.nfOnly = null; render(); window.scrollTo(0, 0); }
-      else if (v === "layout") { ui.layEdit = true; render(); }
+      else if (v === "layout") { ui.layEdit = !ui.layEdit; render(); }
       else if (v === "navside") toggleNavSide();
       else if (v === "undo") undo();
       else if (v === "redo") redo();
@@ -290,8 +290,28 @@ document.addEventListener("click", async (e) => {
       if (!(await appConfirm("Layout auf diesem Gerät auf die Standardanordnung zurücksetzen?", "Zurücksetzen"))) break;
       pushLayHist("Layout zurückgesetzt");
       state.settings.layouts = {};
+      state.settings.dashOrder = [];
       commit(); break;
     }
+    case "layorder": openLayOrder(); break;
+    case "layordermove": {
+      const arr = layOrderDraft || [];
+      const i = arr.indexOf(el.dataset.id), j = i + Number(el.dataset.v);
+      if (i < 0 || j < 0 || j >= arr.length) break;
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+      const list = document.getElementById("layOrderList");
+      if (list) list.innerHTML = layOrderListHTML();
+      break;
+    }
+    case "layorderapply": {
+      if (!layOrderDraft || !layOrderDraft.length) break;
+      pushLayHist("Karten sortiert");
+      state.settings.dashOrder = [...layOrderDraft];
+      layOrderDraft = null;
+      closeModal();
+      commit(); break;
+    }
+    case "layorderclose": layOrderDraft = null; closeModal(); break;
 
     case "calstyle": state.settings.cal = { ...calSet(), style: el.dataset.v }; commit(); openCalMenu(); break;
     case "calreset": state.settings.cal = { ...DEVICE_DEFAULTS.cal }; commit(); openCalMenu(); break;

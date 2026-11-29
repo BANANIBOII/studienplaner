@@ -128,6 +128,7 @@ const DEVICE_DEFAULTS = {
   checkSide: "left",
   nfDev: { vib: "std", sound: true },
   layouts: {},
+  dashOrder: [],
   cal: { style: "bar", w: 100, h: 100, fold: false },
   gradeGoal: { avg: 2.5, ects: 180 },
 };
@@ -557,7 +558,7 @@ function applyDevice(settings) {
 function deviceFromSettings(s) {
   return {
     dark: s.dark, weekend: s.weekend, colors: s.colors, zoomY: s.zoomY, autoRange: s.autoRange,
-    dayStart: s.dayStart, dayEnd: s.dayEnd, planStep: s.planStep || 30, planLines: !!s.planLines, dash: s.dash, navSide: s.navSide || "", checkSide: s.checkSide || "left", scrollbars: s.scrollbars !== false, themeMode: s.themeMode || "", dynDay: s.dynDay === true, daySlots: s.daySlots || null, fontScale: s.fontScale || 100, font: s.font || "inter", startTab: s.startTab || "dashboard", look: s.look || "glass", layouts: s.layouts || {}, cal: s.cal || DEVICE_DEFAULTS.cal, nfDev: { ...DEVICE_DEFAULTS.nfDev, ...(s.nfDev || {}) },
+    dayStart: s.dayStart, dayEnd: s.dayEnd, planStep: s.planStep || 30, planLines: !!s.planLines, dash: s.dash, navSide: s.navSide || "", checkSide: s.checkSide || "left", scrollbars: s.scrollbars !== false, themeMode: s.themeMode || "", dynDay: s.dynDay === true, daySlots: s.daySlots || null, fontScale: s.fontScale || 100, font: s.font || "inter", startTab: s.startTab || "dashboard", look: s.look || "glass", layouts: s.layouts || {}, dashOrder: s.dashOrder || [], cal: s.cal || DEVICE_DEFAULTS.cal, nfDev: { ...DEVICE_DEFAULTS.nfDev, ...(s.nfDev || {}) },
     planLook: { grid: (s.plan && s.plan.grid) || "", now: (s.plan && s.plan.now) || "" },
     gradeGoal: s.gradeGoal || DEVICE_DEFAULTS.gradeGoal,
   };
@@ -731,7 +732,7 @@ function diffLabel(prevStr, curStr) {
   return "Änderung";
 }
 function pushLayHist(label) {
-  layHist = [...layHist, { ts: Date.now(), label, tab: ui.tab, modOpen: ui.modOpen || null, prev: JSON.stringify(state.settings.layouts || {}) }].slice(-HISTORY_MAX);
+  layHist = [...layHist, { ts: Date.now(), label, tab: ui.tab, modOpen: ui.modOpen || null, prev: JSON.stringify(state.settings.layouts || {}), prevOrder: JSON.stringify(state.settings.dashOrder || []) }].slice(-HISTORY_MAX);
 }
 function commit() {
   saveDevice();
@@ -759,6 +760,7 @@ function undo() {
   if (lastLay && (!lastData || lastLay.ts >= lastData.ts)) {
     layHist = layHist.slice(0, -1);
     state.settings.layouts = JSON.parse(lastLay.prev);
+    if (lastLay.prevOrder) state.settings.dashOrder = JSON.parse(lastLay.prevOrder);
     saveDevice();
     ui.tab = lastLay.tab || ui.tab;
     ui.modOpen = lastLay.modOpen;

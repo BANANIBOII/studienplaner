@@ -565,7 +565,7 @@ function openProfileSheet() {
       <button class="prof-row" data-act="profgo" data-v="einstellungen"><span>${I.gear}</span>Einstellungen</button>
       <button class="prof-row" data-act="profgo" data-v="undo"><span>${I.undo}</span>Rückgängig</button>
       <button class="prof-row" data-act="profgo" data-v="redo"><span>${I.redo}</span>Wiederholen</button>
-      <button class="prof-row" data-act="profgo" data-v="layout"><span>${I.layout}</span>Layout bearbeiten</button>
+      <button class="prof-row" data-act="profgo" data-v="layout"><span>${I.layout}</span>${ui.layEdit ? "Layout beenden" : "Layout bearbeiten"}</button>
       <button class="prof-row" data-act="profgo" data-v="navside"><span>${I.swap}</span>Leiste wechseln</button>
       ${email ? `<button class="prof-row prof-out" data-act="profgo" data-v="logout"><span>${I.logout}</span>Abmelden</button>` : ""}
     </div>`);

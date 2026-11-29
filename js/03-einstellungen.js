@@ -820,11 +820,16 @@ function planEditBarHTML() {
   </div>`;
 }
 function layBarHTML() {
+  const narrow = layNarrow();
   return `<div class="card laybar">
     <div class="grow"><b>Layout bearbeiten</b>
-      <div class="muted" style="font-size:13px">Am Rand ziehen: Größe · in der Mitte ziehen: verschieben · einmal tippen: Zahlen eingeben</div></div>
-    ${ui.tab === "dashboard" ? `<button class="btn" data-act="cardnew">+ Karte</button>` : `<span class="muted" style="font-size:13px">Karten fügst du im Dashboard hinzu.</span>`}
+      <div class="muted" style="font-size:13px">${narrow
+        ? "Karten über „Reihenfolge“ sortieren. Sie werden dann einzeln untereinander angezeigt."
+        : "Am Rand ziehen: Größe · in der Mitte ziehen: verschieben · einmal tippen: Zahlen eingeben"}</div></div>
+    ${ui.tab === "dashboard" && narrow ? `<button class="btn ghost" data-act="layorder">Reihenfolge</button>` : ""}
+    ${ui.tab === "dashboard" ? `<button class="btn ghost" data-act="cardnew">+ Karte</button>` : ""}
     <button class="btn ghost" data-act="layreset">Zurücksetzen</button>
+    <button class="btn" data-act="laytoggle">Fertig</button>
   </div>`;
 }
 function openLayoutModal(scope, id) {
@@ -847,7 +852,38 @@ function openLayoutModal(scope, id) {
     </form>`);
 }
 
+// Reihenfolge am Handy: Liste mit Pfeilen statt 12-Spalten-Raster
+let layOrderDraft = null;
+const LAY_NAMES = { now: "Jetzt", plan: "Stundenplan", todo: "To-Dos", count: "Countdown", next: "Nächste Frist", coach: "Lerncoach", mensa: "Mensa", rueck: "Diese Woche" };
+function layCardName(id) {
+  if (LAY_NAMES[id]) return LAY_NAMES[id];
+  if (id.startsWith("card-")) {
+    const c = (state.cards || []).find((x) => "card-" + x.id === id);
+    return c ? c.title : "Eigene Karte";
+  }
+  return "Karte";
+}
+function layOrderListHTML() {
+  const d = layOrderDraft || [];
+  return d.map((id, i) => `<div class="lay-order-row">
+    <b>${esc(layCardName(id))}</b><span class="grow"></span>
+    <button class="btn ghost btn-sm" data-act="layordermove" data-id="${esc(id)}" data-v="-1" ${i === 0 ? "disabled" : ""} aria-label="nach oben">↑</button>
+    <button class="btn ghost btn-sm" data-act="layordermove" data-id="${esc(id)}" data-v="1" ${i === d.length - 1 ? "disabled" : ""} aria-label="nach unten">↓</button>
+  </div>`).join("");
+}
+function openLayOrder() {
+  layOrderDraft = dashItemIds.slice();
+  openModal(`<h3>Reihenfolge</h3>
+    <p class="muted" style="margin-top:0">Mit den Pfeilen sortieren. „Übernehmen“ speichert die Reihenfolge für dieses Gerät.</p>
+    <div id="layOrderList">${layOrderListHTML()}</div>
+    <div class="sheet-actions">
+      <button class="btn ghost" data-act="layorderclose">Abbrechen</button>
+      <div class="right"><button class="btn" data-act="layorderapply">Übernehmen</button></div>
+    </div>`);
+}
+
 // Ziehen und Größe ändern im Layout-Modus. Rand (rechts/unten) = Größe, Mitte = verschieben.
+// Auf schmalen Fenstern wird nicht gezogen; dort sortiert der Dialog „Reihenfolge“.
 let lay = null;
 const LAY_EDGE = 16;
 // Diese Bedienelemente funktionieren auch im Bearbeitungsmodus
@@ -858,7 +894,7 @@ function applyLayCell(el, p) {
   el.dataset.c = p.c; el.dataset.r = p.r; el.dataset.w = p.w; el.dataset.h = p.h;
 }
 document.addEventListener("pointerdown", (e) => {
-  if (!ui.layEdit || e.button > 0) return;
+  if (!ui.layEdit || e.button > 0 || layNarrow()) return;
   const card = e.target.closest(".lay-edit .lcard");
   if (!card || e.target.closest(LAY_KEEP)) return;
   const rect = card.getBoundingClientRect();
