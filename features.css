@@ -1590,3 +1590,13 @@ mark { background: color-mix(in srgb, var(--accent) 32%, transparent); color: in
 .coach-fold > summary::after { content: "›"; font-size: 15px; line-height: 1; transform: rotate(90deg); transition: transform .15s; }
 .coach-fold[open] > summary::after { transform: rotate(-90deg); }
 .coach-fold > summary .fold-n { text-transform: none; letter-spacing: 0; font-weight: 600; }
+
+/* Dashboard: einzeln aufklappbare Bereiche (Mensa, Woche, Links) */
+.dash-fold { margin-top: 12px; }
+.dash-fold > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); font-weight: 600; }
+.dash-fold > summary::-webkit-details-marker { display: none; }
+.dash-fold > summary .chev { margin-left: auto; font-size: 17px; line-height: 1; transform: rotate(90deg); transition: transform .15s; opacity: .75; }
+.dash-fold[open] > summary .chev { transform: rotate(-90deg); }
+.dash-fold[open] > summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.dash-fold[open] > .card { margin-top: -1px; border-top-left-radius: 0; border-top-right-radius: 0; }
+.dash-fold .fold-n { font-weight: 500; opacity: .7; }

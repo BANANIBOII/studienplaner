@@ -160,6 +160,20 @@ function nowLectureHTML(now) {
   </div>`;
 }
 
+// Auf-/zugeklappte Bereiche unterm Dashboard, damit die Ansicht kurz bleibt und der
+// Zustand beim Neuaufbau nicht verloren geht (gleiches Muster wie beim Lerncoach).
+let dashFold = { mensa: false, rueck: false, links: false };
+document.addEventListener("toggle", (e) => {
+  const id = (e.target && e.target.id) || "";
+  if (id.indexOf("dashFold-") === 0) dashFold[id.slice(9)] = e.target.open;
+}, true);
+function dashFoldHTML(key, title, body) {
+  return `<details class="dash-fold" id="dashFold-${key}" ${dashFold[key] ? "open" : ""}>
+    <summary>${title}<span class="chev">›</span></summary>
+    ${body}
+  </details>`;
+}
+
 function viewDashboard() {
   const now = new Date();
   const today = iso(now);
@@ -202,16 +216,17 @@ function viewDashboard() {
   const rueckCard = rueckblickCard();
   const nowCard = nowLectureHTML(now);
   const coachCard = lerncoachHTML();
-  // Am Handy stehen Stundenplan und To-Dos zuerst; Mensa, Rückblick und Links liegen hinter einem Knopf.
   const isPhone = window.innerWidth < 800;
-  const folded = isPhone && !ui.dashMore;
-  const extraHtml = `<div style="margin-top:18px">${mensaCard}</div><div style="margin-top:18px">${rueckCard}</div><div style="margin-top:18px">${linksCard}</div>`;
-  const moreBtn = `<div style="margin-top:18px"><button class="btn ghost" data-act="dashmore" style="width:100%">Mensa, Rückblick und Links ${folded ? "anzeigen" : "ausblenden"}</button></div>`;
+  // Mensa, Rückblick und Links sind einzeln aufklappbar statt hinter einem Sammelknopf
+  const moreHTML = `<div class="sec-title" style="margin-top:22px">Mehr</div>
+    ${dashFoldHTML("mensa", "Mensa", mensaCard)}
+    ${dashFoldHTML("rueck", "Diese Woche", rueckCard)}
+    ${(state.cards || []).length ? dashFoldHTML("links", `Links <span class="fold-n">${state.cards.length}</span>`, linksCard) : ""}`;
   // Am Handy steht der Lerncoach unter Plan und To-Dos, am PC oben als Tagesfokus.
   const coachItem = { id: "coach", w: 12, h: 10, html: coachCard };
   const coachTop = !isPhone && coachCard ? `<div style="margin-bottom:18px">${coachCard}</div>` : "";
   const coachBottom = isPhone && coachCard ? `<div style="margin-top:18px">${coachCard}</div>` : "";
-  const flow = `${nowCard ? `<div style="margin-bottom:18px">${nowCard}</div>` : ""}${coachTop}<div class="dash-main">${planCard}<div class="dash-side">${todoCard}${countCard}</div></div><div style="margin-top:18px">${nextCard}</div>${coachBottom}${folded ? "" : extraHtml}${moreBtn}`;
+  const flow = `${nowCard ? `<div style="margin-bottom:18px">${nowCard}</div>` : ""}${coachTop}<div class="dash-main">${planCard}<div class="dash-side">${todoCard}${countCard}</div></div><div style="margin-top:18px">${nextCard}</div>${coachBottom}${moreHTML}`;
   const items = [
     ...(isPhone ? [] : [coachItem]),
     { id: "now", w: 12, h: 4, html: nowCard },
@@ -224,10 +239,7 @@ function viewDashboard() {
     { id: "rueck", w: 7, h: 8, html: rueckCard },
     ...linksItems(),
   ];
-  const foldedOut = new Set(["mensa", "rueck", ...(state.cards || []).map((c) => "card-" + c.id)]);
-  const shown = folded ? items.filter((it) => !foldedOut.has(it.id)) : items;
-  h += searchBtnHTML() + laid("dash", shown, flow);
-  if (folded && layScopeSaved("dash")) h += moreBtn;
+  h += searchBtnHTML() + laid("dash", items, flow);
   return h;
 }
 

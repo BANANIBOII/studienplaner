@@ -914,7 +914,6 @@ const ui = {
   planEdit: false,
   showHidden: false,
   showArchived: false,
-  dashMore: false,
   noteFor: null,
   editNote: null,
   noteWindow: false,

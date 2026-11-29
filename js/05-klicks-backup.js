@@ -425,7 +425,6 @@ document.addEventListener("click", async (e) => {
     // Protokolle
     case "showhidden": ui.showHidden = !ui.showHidden; render(); break;
     case "showarchive": ui.showArchived = !ui.showArchived; render(); break;
-    case "dashmore": ui.dashMore = !ui.dashMore; render(); break;
     case "icsexport": exportICS(); break;
     case "reloadapp": location.reload(); break;
     case "standnow": {
