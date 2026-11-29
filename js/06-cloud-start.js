@@ -571,6 +571,7 @@ const NOTIFY_DEFAULTS = {
   mensa: { on: true, time: "07:30" },
   mensa2: { on: false, time: "12:30" },
   fristen: { on: true, time: "08:00" },
+  briefing: { on: false, time: "07:00" },
   vorschau: { on: true, time: "17:00" },
   mods: {},
 };
@@ -646,6 +647,83 @@ function notifyDetailsHTML() {
   return h;
 }
 
+// ---------- Tagesbriefing ----------
+// Das Briefing wird als eigene Erinnerung abgelegt. Ihr Text wird bei jedem App-Start für den
+// nächsten Versand neu berechnet, damit morgens Termine, Fristen und Prüfungen von heute drinstehen.
+function nextBriefingAt() {
+  const n = notifyCfg();
+  const [h, m] = String((n.briefing && n.briefing.time) || "07:00").split(":").map(Number);
+  const now = new Date();
+  const at = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Number.isFinite(h) ? h : 7, Number.isFinite(m) ? m : 0, 0, 0);
+  if (at <= now) at.setDate(at.getDate() + 1);
+  return at;
+}
+function briefingBody(day) {
+  const ds = iso(day);
+  const evs = state.events.filter((e) => e.date === ds && !e.cancelled).sort((a, b) => a.start - b.start);
+  const tasks = state.todos.filter((t) => !t.done && t.date === ds);
+  const overdue = state.todos.filter((t) => !t.done && t.date && t.date < ds).length;
+  const exam = state.todos.filter((t) => t.type === "klausur" && !t.done && t.date && t.date >= ds).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const wdh = wiederholungen().length;
+  const parts = [`${WEEKDAYS_LONG[(day.getDay() + 6) % 7]}, ${fmtD(day)}`];
+  parts.push(evs.length ? `${evs.length} ${evs.length === 1 ? "Termin" : "Termine"}${evs[0] && evs[0].start != null ? ` ab ${fmtMin(evs[0].start)} ${evs[0].name}` : ""}` : "Keine Termine");
+  parts.push(tasks.length ? `${tasks.length} ${tasks.length === 1 ? "Aufgabe" : "Aufgaben"} offen` : "Keine Aufgaben");
+  if (overdue) parts.push(`${overdue} überfällig`);
+  if (exam) {
+    const tage = Math.max(0, Math.round((parseIso(exam.date) - parseIso(ds)) / 86400000));
+    parts.push(`${exam.title}: ${tage === 0 ? "heute" : tage === 1 ? "morgen" : `in ${tage} Tagen`}`);
+  }
+  if (wdh) parts.push(`${wdh} ${wdh === 1 ? "Notiz" : "Notizen"} auffrischen`);
+  return parts.join(" · ").slice(0, 300);
+}
+// Legt die verwaltete Erinnerung an oder aktualisiert sie; gibt true zurück, wenn sich etwas geändert hat.
+function briefingEnsure() {
+  const n = notifyCfg();
+  const list = customList();
+  const old = list.find((c) => c.briefing);
+  if (!(n.briefing && n.briefing.on)) {
+    if (!old) return false;
+    list.splice(list.indexOf(old), 1);
+    return true;
+  }
+  const item = {
+    id: "daily-briefing",
+    title: "Tagesbriefing",
+    body: briefingBody(nextBriefingAt()),
+    time: n.briefing.time,
+    days: [0, 1, 2, 3, 4, 5, 6],
+    on: true,
+    briefing: true,
+  };
+  if (old && old.title === item.title && old.body === item.body && old.time === item.time && old.on && (old.days || []).length === 7) return false;
+  if (old) Object.assign(old, item);
+  else list.push(item);
+  return true;
+}
+let briefingAt = 0;
+function briefingTick(force) {
+  if (!force && Date.now() - briefingAt < 30 * 60 * 1000) return;
+  briefingAt = Date.now();
+  try {
+    if (briefingEnsure()) {
+      saveLocal();
+      saveDevice();
+      scheduleCloud();
+    }
+  } catch (e) { console.warn("Tagesbriefing", e); }
+}
+function briefingSettingsHTML() {
+  const n = notifyCfg();
+  const item = customList().find((c) => c.briefing);
+  return `<div class="card"><h3>Tagesbriefing</h3>
+    <label class="row" style="gap:8px"><input type="checkbox" data-change="notify" data-k="briefing.on" ${n.briefing.on ? "checked" : ""}> Jeden Morgen ein Briefing schicken</label>
+    <label class="row" style="gap:8px;margin-top:10px">Uhrzeit <input type="time" data-change="notify" data-k="briefing.time" value="${n.briefing.time}" style="width:auto"></label>
+    <p class="muted" style="margin:10px 0 0">Termine des Tages, offene Aufgaben, nächste Klausur und fällige Auffrischungen. Der Text wird beim Öffnen der App für den nächsten Versand vorbereitet.</p>
+    ${item ? `<div class="briefing-preview"><b>Vorschau für den nächsten Versand</b><div>${esc(item.body)}</div></div>` : n.briefing.on ? `<div class="push-warn" style="margin-top:10px">Noch kein Briefing hinterlegt. Tippe auf „Jetzt vorbereiten“ oder öffne die App neu.</div>` : `<div class="muted" style="margin-top:10px">Ausgeschaltet. Beim Einschalten wird das Briefing für den nächsten Morgen vorbereitet.</div>`}
+    <div class="row" style="margin-top:10px"><button class="btn ghost" data-act="briefingnow">Jetzt vorbereiten</button></div>
+  </div>`;
+}
+
 // ---------- Eigene Erinnerungen ----------
 // Feste Erinnerungen (Uhrzeit + Tage): settings.notify.custom
 // Erinnerungen am Termin: ev.reminders = [{id, before, title, body, repeat, on}]
@@ -701,7 +779,7 @@ function deviceNotifyHTML() {
 function customNotifyHTML() {
   const todayIso = iso(new Date());
   loadTodaySent();
-  const list = customList().filter((c) => !c.date || c.date >= todayIso);
+  const list = customList().filter((c) => !c.briefing && (!c.date || c.date >= todayIso));
   const fixed = list.length
     ? list.map((c) => `<div class="listrow" style="align-items:center;gap:8px">
         <div class="grow"><b>${esc(c.title || "Erinnerung")}</b>
@@ -845,6 +923,7 @@ function notifySet(t) {
     if (b && t.type === "time" && !t.value) return;
     n[a][b] = v;
   }
+  if (String(k).startsWith("briefing")) briefingEnsure();
   commit();
 }
 
@@ -1444,6 +1523,8 @@ updateOnlineBanner(!navigator.onLine);
 
 checkPushState();
 setTimeout(loadTodaySent, 1500);
+setTimeout(() => briefingTick(true), 3000);
+setInterval(() => briefingTick(), 30 * 60 * 1000);
 
 // Pop-up am Handy nach unten wischen zum Schließen (nur wenn der Inhalt ganz oben steht; X, Zurück und Hintergrund bleiben)
 (function () {

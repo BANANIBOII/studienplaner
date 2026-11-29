@@ -1671,3 +1671,31 @@ mark { background: color-mix(in srgb, var(--accent) 32%, transparent); color: in
   .lay-edit .lcard::after { display: none; }
   .laybar .grow { flex: 1 1 100%; min-width: 0; }
 }
+
+/* ===== Prüfungsreife, Wochenlast, Noten-Szenarien, Tagesbriefing ===== */
+.cockpit .ready-row { padding: 9px 0; border-top: 1px solid var(--line); }
+.cockpit .ready-row:first-of-type { border-top: 0; }
+.cockpit .ready-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cockpit .ready-top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ready-pill { flex: none; font-size: 11px; font-weight: 700; border: 1px solid; border-radius: 999px; padding: 2px 7px; }
+.ready-next { font-size: 12px; }
+.wl-bars { display: flex; align-items: flex-end; gap: 6px; margin-top: 8px; }
+.wl-col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.wl-val { font-size: 11px; color: var(--muted); }
+.wl-track { width: 100%; height: 52px; border-radius: 8px; background: var(--line); display: flex; align-items: flex-end; overflow: hidden; }
+.wl-track i { display: block; width: 100%; min-height: 3px; border-radius: 8px 8px 0 0; }
+.wl-col b { font-size: 11px; }
+.wl-col small { font-size: 10px; color: var(--muted); }
+.wl-bars.small .wl-track { height: 30px; }
+.wl-bars.small .wl-col b { font-size: 10px; }
+.scenario { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.scenario-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.scenario-grid > div { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+.scenario-grid span { font-size: 11px; }
+.scenario-grid b { font-size: 18px; }
+.briefing-preview { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); font-size: 13px; line-height: 1.45; }
+.briefing-preview b { display: block; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+@media (max-width: 520px) {
+  .scenario-grid { grid-template-columns: 1fr 1fr; }
+  .scenario-grid > div:last-child { grid-column: 1 / -1; }
+}

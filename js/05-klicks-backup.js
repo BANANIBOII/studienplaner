@@ -280,7 +280,11 @@ document.addEventListener("click", async (e) => {
     case "nbprompt": await lernPromptKopieren(dec(el.dataset.m)); break;
     case "notexport": exportModuleNotes(dec(el.dataset.m)); break;
     case "lernplan": openLernplanModal(dec(el.dataset.m)); break;
+    case "weekplan": openWeekPlan(); break;
+    case "weekplanapply": applyWeekPlan(); break;
     case "wdhmark": wdhMarkieren(dec(el.dataset.m), el.dataset.id); break;
+    case "wdhgood": wdhBewerten(dec(el.dataset.m), el.dataset.id, "good"); break;
+    case "wdhagain": wdhBewerten(dec(el.dataset.m), el.dataset.id, "again"); break;
     case "unklarok": unklarErledigen(dec(el.dataset.m), el.dataset.id, el.dataset.p); break;
     case "lcopen": ui.tab = "protokolle"; ui.modOpen = dec(el.dataset.m); ui.topicOpen = null; commit(); window.scrollTo(0, 0); break;
     case "dtoday": ui.dayDate = iso(new Date()); ui.anim = null; render(); break;
@@ -460,6 +464,15 @@ document.addEventListener("click", async (e) => {
       break;
     }
     case "pushcheck": ui.nfLog = undefined; checkPushState(); loadNotifyLog(); showToast("Prüfe Benachrichtigungen …"); break;
+    case "briefingnow": {
+      if (!notifyCfg().briefing.on) { showToast("Tagesbriefing ist ausgeschaltet"); break; }
+      const changed = briefingEnsure();
+      if (changed) { saveLocal(); saveDevice(); scheduleCloud(); }
+      briefingAt = Date.now();
+      render();
+      showToast(changed ? "Tagesbriefing vorbereitet" : "Tagesbriefing ist aktuell");
+      break;
+    }
     case "standrestore": {
       if (!(await appConfirm("Diesen lokalen Stand wiederherstellen? Der jetzige Stand bleibt als Rückgängig-Schritt erhalten.", "Wiederherstellen"))) break;
       restoreLocalStand(Number(el.dataset.t));
@@ -797,12 +810,12 @@ document.addEventListener("change", async (e) => {
     return;
   }
   if (t.dataset.change === "gradegoal") {
-    const f = t.dataset.f === "ects" ? "ects" : "avg";
+    const f = ["ects", "scenario"].includes(t.dataset.f) ? t.dataset.f : "avg";
     const raw = String(t.value || "").replace(",", ".").trim();
     const val = Number(raw);
-    const ok = raw !== "" && Number.isFinite(val) && (f === "avg" ? val >= 1 && val <= 5 : val >= 1 && val <= 400);
+    const ok = raw !== "" && Number.isFinite(val) && val >= 1 && (f === "ects" ? val <= 400 : val <= 5);
     if (!ok) {
-      appAlert(f === "avg" ? "Bitte einen Ziel-Schnitt zwischen 1,0 und 5,0 eingeben." : "Bitte eine ECTS-Zahl zwischen 1 und 400 eingeben.");
+      appAlert(f === "ects" ? "Bitte eine ECTS-Zahl zwischen 1 und 400 eingeben." : "Bitte eine Note zwischen 1,0 und 5,0 eingeben.");
       render();
       return;
     }
@@ -935,8 +948,20 @@ document.addEventListener("change", async (e) => {
     if (!events.length) { appAlert("In dieser Datei wurden keine Termine gefunden."); return; }
     // Protokolle entstehen nicht mehr automatisch beim Import, nur wenn du eine Notiz oder ein Thema anlegst
     state.events = events;
+    t.value = "";
     commit();
     appAlert(`${events.length} Termine wurden geladen.`);
+  }
+  if (kind === "icssync") {
+    const file = t.files[0];
+    if (!file) return;
+    const parsed = parseICSCalendar(await file.text());
+    if (!parsed.events.length) { appAlert("In dieser Datei wurden keine Termine gefunden."); return; }
+    const r = syncICS(parsed);
+    state.settings.icsSync = { at: Date.now(), name: parsed.calName || file.name, ...r };
+    t.value = "";
+    commit();
+    appAlert(`Abgleich: ${r.added} neu · ${r.updated} aktualisiert · ${r.removed} entfernt. Von Hand angelegte Termine bleiben unverändert.`);
   }
   if (kind === "import") {
     const file = t.files[0];

@@ -996,10 +996,15 @@ function parseICSDate(v) {
 }
 const unescapeICS = (s) => (s || "").replace(/\\n/g, "\n").replace(/\\([,;\\])/g, "$1");
 
-function parseICS(text) {
+// Liest eine Kalenderdatei samt Kalendername und UID. Die UID ist der Schlüssel für den Abgleich:
+// gleiche UID = gleicher Termin, auch wenn sich Zeit oder Raum geändert haben.
+function parseICSCalendar(text) {
+  const lines = unfoldAndSplit(text);
   const out = [];
+  let calName = "";
   let cur = null;
-  for (const line of unfoldAndSplit(text)) {
+  for (const line of lines) {
+    if (line.startsWith("X-WR-CALNAME:")) calName = unescapeICS(line.slice(13)).trim();
     if (line === "BEGIN:VEVENT") { cur = {}; continue; }
     if (line === "END:VEVENT") { if (cur) out.push(cur); cur = null; continue; }
     if (!cur) continue;
@@ -1007,18 +1012,62 @@ function parseICS(text) {
     if (i < 0) continue;
     cur[line.slice(0, i).split(";")[0]] = line.slice(i + 1);
   }
-  return out.map((e) => {
+  const events = out.map((e) => {
     const s = parseICSDate(e.DTSTART);
     const en = parseICSDate(e.DTEND);
     if (!s || !en) return null;
+    const icsUid = unescapeICS(e.UID) || "";
+    const rec = unescapeICS(e["RECURRENCE-ID"]) || "";
     return {
       id: uid(),
       name: unescapeICS(e.SUMMARY) || "Ohne Titel",
       date: s.date, start: s.min, end: en.min,
       room: unescapeICS(e.LOCATION),
       desc: unescapeICS(e.DESCRIPTION),
+      icsUid,
+      // Wiederkehrende Termine teilen sich die UID; die RECURRENCE-ID unterscheidet die Einzeltermine.
+      icsKey: icsUid + (rec ? "#" + rec : ""),
+      icsCal: calName,
+      cancelled: /CANCELLED/i.test(e.STATUS || ""),
     };
   }).filter(Boolean);
+  return { calName, events };
+}
+function parseICS(text) {
+  return parseICSCalendar(text).events.filter((e) => !e.cancelled);
+}
+// Abgleich statt Ersetzen: aktualisiert importierte Termine anhand der UID, legt neue an
+// und entfernt nur Termine, die aus derselben Kalenderdatei verschwunden oder abgesagt sind.
+function syncICS(parsed) {
+  const keyOf = (e) => e.icsKey || e.icsUid || "";
+  const events = (parsed.events || []).filter((e) => keyOf(e));
+  const current = new Set(events.filter((e) => !e.cancelled).map(keyOf));
+  const cancelled = new Set(events.filter((e) => e.cancelled).map(keyOf));
+  let added = 0, updated = 0, removed = 0;
+  for (const ev of events) {
+    const key = keyOf(ev);
+    if (ev.cancelled) continue;
+    // Zuerst über UID/RECURRENCE-ID, sonst über die gleichen Eckdaten: so werden auch Termine aus
+    // der Zeit vor dem Abgleich übernommen, statt sie doppelt anzulegen.
+    let old = state.events.find((x) => keyOf(x) === key);
+    if (!old) old = state.events.find((x) => !keyOf(x) && x.name === ev.name && x.date === ev.date && x.start === ev.start && x.end === ev.end);
+    if (old) {
+      Object.assign(old, { name: ev.name, date: ev.date, start: ev.start, end: ev.end, room: ev.room, desc: ev.desc, icsUid: ev.icsUid, icsKey: ev.icsKey, icsCal: ev.icsCal });
+      updated++;
+    } else {
+      state.events.push({ ...ev, id: uid() });
+      added++;
+    }
+  }
+  const cal = parsed.calName || "";
+  state.events = state.events.filter((e) => {
+    const key = keyOf(e);
+    if (!key) return true;                            // von Hand angelegte Termine bleiben unberührt
+    if (cal && e.icsCal && e.icsCal !== cal) return true; // andere Kalenderdatei
+    if (!current.has(key) || cancelled.has(key)) { removed++; return false; }
+    return true;
+  });
+  return { added, updated, removed };
 }
 
 // ---------- Kalender-Export (.ics) ----------
@@ -1048,7 +1097,7 @@ function buildICS() {
   ];
   for (const e of state.events) {
     if (!e.date || e.cancelled) continue;
-    lines.push("BEGIN:VEVENT", `UID:${e.id}@studienplaner`, `DTSTAMP:${now}`,
+    lines.push("BEGIN:VEVENT", `UID:${e.icsUid || e.id + "@studienplaner"}`, `DTSTAMP:${now}`,
       `DTSTART:${icsTime(e.date, e.start)}`, `DTEND:${icsTime(e.date, e.end)}`,
       `SUMMARY:${icsEsc(e.name)}`);
     if (e.room) lines.push(`LOCATION:${icsEsc(e.room)}`);

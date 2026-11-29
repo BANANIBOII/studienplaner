@@ -107,8 +107,12 @@ function settingsPages() {
         <div class="row" style="margin-top:8px"><button class="btn">Hinzufügen</button></div>
       </form></div>`,
     `<div class="card"><h3>Stundenplan-Datei</h3>
-      <p class="muted" style="margin-top:0">Ersetzt den bisherigen Stundenplan. Module werden automatisch angelegt, vorhandene Einträge bleiben erhalten. Aktuell: ${state.events.length} Termine.</p>
+      <p class="muted" style="margin-top:0">Aktuell: ${state.events.length} Termine. „Ersetzen“ lädt den ganzen Stundenplan neu, „Abgleichen“ aktualisiert nur Termine aus derselben Kalenderdatei und lässt eigene Termine stehen.</p>
+      <label class="muted">Ersetzen</label>
       <input type="file" accept=".ics,text/calendar" data-change="ics">
+      <label class="muted" style="display:block;margin-top:12px">Abgleichen (gleiche Datei erneut wählen)</label>
+      <input type="file" accept=".ics,text/calendar" data-change="icssync">
+      ${state.settings.icsSync ? `<p class="muted" style="margin:8px 0 0">Zuletzt abgeglichen: ${new Date(state.settings.icsSync.at).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} · ${esc(state.settings.icsSync.name || "Kalender")} · ${state.settings.icsSync.added} neu, ${state.settings.icsSync.updated} aktualisiert, ${state.settings.icsSync.removed} entfernt</p>` : ""}
       <div style="margin-top:12px"><button class="btn ghost" data-act="icsexport">Kalender exportieren (.ics)</button></div>
       <p class="muted" style="margin-bottom:0">Zum Importieren oder Abonnieren im Handy-Kalender.</p></div>`,
     `<div class="card"><h3>Anzeige</h3>
@@ -259,6 +263,7 @@ const NF_SUBS = [
   { k: "custom", t: "Eigene Erinnerungen", d: "Feste Uhrzeit oder vor einer Vorlesung" },
   { k: "mensa", t: "Mensa", d: "An/aus und Uhrzeit" },
   { k: "fristen", t: "Fristen am Morgen", d: "An/aus und Uhrzeit" },
+  { k: "briefing", t: "Tagesbriefing", d: "Termine, Aufgaben, Prüfung, Auffrischungen" },
   { k: "vorschau", t: "Vorschau nächste Woche", d: "Freitag, Samstag, Sonntag" },
   { k: "quiet", t: "Ruhezeit", d: "Keine Nachrichten in dieser Zeit" },
   { k: "log", t: "Verlauf", d: "Alle gesendeten Nachrichten" },
@@ -287,7 +292,7 @@ function missedCustomToday() {
   if (todaySent.day !== day) return [];
   const nowMin = now.getHours() * 60 + now.getMinutes();
   return customList().filter((c) => {
-    if (!c.on) return false;
+    if (!c.on || c.briefing) return false;
     const due = c.date ? c.date === day : Array.isArray(c.days) && c.days.includes(now.getDay());
     if (!due) return false;
     const [h, m] = String(c.time || "").split(":").map(Number);
@@ -357,7 +362,7 @@ function viewSettings() {
       return back("Benachrichtigungen", "setback") + `<div class="card" style="padding:0;overflow:hidden">${rows}</div>`;
     }
     const info = NF_SUBS.find((x) => x.k === ui.nfOnly);
-    const body = ui.nfOnly === "geraet" ? deviceNotifyHTML() : ui.nfOnly === "push" ? pushCardHTML() : ui.nfOnly === "log" ? notifyLogHTML() : ui.nfOnly === "custom" ? customNotifyHTML() : notifyDetailsHTML();
+    const body = ui.nfOnly === "geraet" ? deviceNotifyHTML() : ui.nfOnly === "push" ? pushCardHTML() : ui.nfOnly === "log" ? notifyLogHTML() : ui.nfOnly === "custom" ? customNotifyHTML() : ui.nfOnly === "briefing" ? briefingSettingsHTML() : notifyDetailsHTML();
     return back(info ? info.t : "", "nfback") + body;
   }
   if (ui.setPage && pages[ui.setPage] !== undefined) {
@@ -854,7 +859,7 @@ function openLayoutModal(scope, id) {
 
 // Reihenfolge am Handy: Liste mit Pfeilen statt 12-Spalten-Raster
 let layOrderDraft = null;
-const LAY_NAMES = { now: "Jetzt", plan: "Stundenplan", todo: "To-Dos", count: "Countdown", next: "Nächste Frist", coach: "Lerncoach", more: "Mehr · Mensa, Woche, Links" };
+const LAY_NAMES = { now: "Jetzt", plan: "Stundenplan", todo: "To-Dos", count: "Countdown", next: "Nächste Frist", ready: "Prüfungsreife & Wochenlast", coach: "Lerncoach", more: "Mehr · Mensa, Woche, Links" };
 function layCardName(id) {
   if (LAY_NAMES[id]) return LAY_NAMES[id];
   if (id.startsWith("card-")) {

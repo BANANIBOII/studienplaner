@@ -3,6 +3,7 @@
 
 const LC_TAG = 86400000;
 const WDH_TAGE = [3, 7, 21];
+const WDH_MAX = 120;   // längstes Intervall in Tagen
 // Aufgeklappt-Zustand der Auffrischungsliste, damit sie nach dem Neuaufbau offen bleibt
 let coachWdhOpen = false;
 document.addEventListener("toggle", (e) => {
@@ -67,7 +68,15 @@ function wdhBasis(n) {
   if (letzte) return letzte;
   return n.created ? iso(new Date(n.created)) : n.date;
 }
-// Fällig ab der nächsten Stufe, nicht nur am exakten Tag: Wer an Tag 3 nicht in die App
+// Wie viele Tage die Notiz jetzt ruhen darf. Neue Notizen starten wie bisher bei 3/7/21 Tagen.
+// Danach bestimmt die Rückmeldung (Gewusst/Nochmal) das nächste Intervall.
+function wdhInterval(n) {
+  const iv = Number(n.wdhIv);
+  if (Number.isFinite(iv) && iv >= 1) return Math.min(WDH_MAX, Math.round(iv));
+  const count = (n.wiederholt || []).length;
+  return WDH_TAGE[Math.min(count, WDH_TAGE.length - 1)];
+}
+// Fällig ab dem Intervall, nicht nur am exakten Tag: Wer an Tag 3 nicht in die App
 // schaut, bekommt die Notiz an Tag 4 nachgeholt statt sie zu verlieren.
 function wiederholungen() {
   const today = iso(new Date());
@@ -77,9 +86,7 @@ function wiederholungen() {
       if (!n.done && !(n.unklar || "").trim() && !noteUnklar(n).length) continue;
       const base = wdhBasis(n);
       if (!base) continue;
-      const count = (n.wiederholt || []).length;
-      if (count >= WDH_TAGE.length) continue;
-      const stufe = WDH_TAGE[count];
+      const stufe = wdhInterval(n);
       const tage = Math.round((parseIso(today) - parseIso(base)) / LC_TAG);
       if (tage >= stufe) out.push({ name, m, n, tage, stufe, ueber: tage - stufe });
     }
@@ -103,13 +110,28 @@ function notizTitel(name, m, n) {
   return `${name}${thema ? " · " + thema : ""} · ${fmtD(parseIso(n.date))}`;
 }
 
-function wdhMarkieren(name, id) {
+// Rückmeldung nach dem Wiederholen: „Gewusst“ verlängert das Intervall, „Nochmal“
+// holt die Notiz morgen wieder. Die Ease-Zahl merkt sich, wie leicht die Notiz fällt.
+function wdhBewerten(name, id, result) {
   const n = state.modules[name] && state.modules[name].notes.find((x) => x.id === id);
   if (!n) return;
+  const base = wdhInterval(n);
   n.wiederholt = [...(n.wiederholt || []), iso(new Date())];
+  if (result === "again") {
+    n.wdhEase = Math.max(1.3, (Number(n.wdhEase) || 2.3) - 0.25);
+    n.wdhIv = 1;
+    commit();
+    showToast("Morgen noch einmal · Intervall zurückgesetzt");
+    return;
+  }
+  const ease = Math.min(3, (Number(n.wdhEase) || 2.3) + 0.12);
+  n.wdhEase = ease;
+  n.wdhIv = Math.min(WDH_MAX, Math.max(2, Math.round(base * ease)));
   commit();
-  showToast("✓ Als wiederholt markiert");
+  showToast(`✓ Wiederholt · nächste Auffrischung in ${n.wdhIv} ${n.wdhIv === 1 ? "Tag" : "Tagen"}`);
 }
+// Alter Knopf bleibt als „Gewusst“ erhalten
+function wdhMarkieren(name, id) { wdhBewerten(name, id, "good"); }
 function unklarErledigen(name, id, pointId) {
   const n = state.modules[name] && state.modules[name].notes.find((x) => x.id === id);
   if (!n) return;
@@ -285,6 +307,161 @@ function openLernplanModal(name) {
     </form>`);
 }
 
+// ---------- Prüfungsreife: wie bereit ist ein Modul für die nächste Klausur? ----------
+// Die Zahl ist bewusst einfach nachvollziehbar: Themenfortschritt zählt am meisten,
+// dazu Notizen, abgezogen werden offene Wissenslücken und fällige Auffrischungen.
+function pruefungsreife() {
+  const wdh = wiederholungen();
+  const out = [];
+  for (const [name, m] of Object.entries(state.modules)) {
+    if (m.archived) continue;
+    const k = klausurOf(name);
+    if (!k) continue;
+    const total = m.topics.length;
+    const done = m.topics.filter((t) => topicComplete(m, t)).length;
+    const offen = Math.max(0, total - done);
+    const topicPct = total ? done / total : 0;
+    const coverage = Math.min(1, m.notes.length / Math.max(4, total * 2));
+    const gaps = m.notes.flatMap((n) => noteUnklar(n)).filter((p) => !p.done && p.text.trim()).length;
+    const due = wdh.filter((x) => x.name === name).length;
+    const tage = Math.max(0, tageBis(k.date));
+    const score = Math.max(0, Math.min(100, Math.round((topicPct * 0.55 + coverage * 0.2 + 0.17 - Math.min(0.22, gaps * 0.035) - Math.min(0.12, due * 0.025)) * 100)));
+    // „kritisch“ erst kurz vor der Prüfung; früh im Semester ist ein niedriger Stand normal.
+    const status = score >= 75 ? "bereit" : score >= 45 ? "auf Kurs" : tage <= 14 ? "kritisch" : "im Aufbau";
+    const color = status === "bereit" ? "#22c55e" : status === "kritisch" ? "#f43f5e" : status === "auf Kurs" ? "#f59e0b" : "#60a5fa";
+    let next;
+    if (!total) next = "Themen im Protokoll anlegen";
+    else if (topicPct < 0.7) next = `${offen} ${offen === 1 ? "Thema" : "Themen"} durchgehen`;
+    else if (gaps) next = `${gaps} ${gaps === 1 ? "Wissenslücke" : "Wissenslücken"} klären`;
+    else if (due) next = `${due} ${due === 1 ? "Notiz" : "Notizen"} auffrischen`;
+    else next = "Probeklausur schreiben";
+    out.push({ name, m, k, total, done, offen, gaps, due, tage, score, status, color, next });
+  }
+  return out.sort((a, b) => a.tage - b.tage || a.score - b.score);
+}
+
+// ---------- Wochenlast und automatische Wochenplanung ----------
+const WOCHE_STUNDEN_MAX = 7;   // mehr als das an einem Tag gilt als voll
+function weekLast() {
+  const now = new Date();
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(now, i), ds = iso(d);
+    const evs = state.events.filter((e) => e.date === ds && !e.cancelled && e.start != null && e.end != null);
+    const evMin = evs.reduce((n, e) => n + Math.max(0, e.end - e.start), 0);
+    const open = state.todos.filter((t) => !t.done && t.date === ds);
+    const taskMin = open.reduce((n, t) => n + (t.time ? (Number(t.duration) || DEFAULT_DURATION) : 0), 0);
+    const exams = open.filter((t) => t.type === "klausur").length;
+    const h = (evMin + taskMin) / 60;
+    return { d, ds, evs, open, exams, due: open.length, h, warn: h > WOCHE_STUNDEN_MAX || open.length >= 4 || exams > 0 };
+  });
+}
+// Vorschlag: offene Themen der dringendsten Module auf die nächsten 7 Tage verteilen.
+// Höchstens ein Block pro Tag, nur in freie Zeiten und vor dem letzten Tag vor der Prüfung.
+let weekPlanDraft = null;
+function weekPlanProposal() {
+  const scores = lernScores();
+  if (!scores.length) return [];
+  const today = new Date();
+  const topics = [];
+  scores.forEach((s) => {
+    s.m.topics.filter((t) => !topicComplete(s.m, t)).forEach((t) => {
+      topics.push({ name: s.name, topic: t.title, exam: s.k.date, tage: s.tage });
+    });
+  });
+  if (!topics.length) return [];
+  topics.sort((a, b) => a.exam.localeCompare(b.exam) || a.name.localeCompare(b.name, "de"));
+  const out = [];
+  const used = new Set();
+  topics.slice(0, 12).forEach((t, i) => {
+    const maxOff = Math.max(0, Math.min(6, t.tage - 1));
+    const last = iso(addDays(parseIso(t.exam), -1));
+    let placed = null;
+    for (let k = 0; k <= maxOff && !placed; k++) {
+      const off = (i + k) % (maxOff + 1);
+      if (used.has(off)) continue;
+      const slot = placeLernBlock(iso(addDays(today, off)), 17 * 60, 60, last, out);
+      if (slot && slot.date >= iso(today) && slot.date <= iso(addDays(today, 6))) placed = { ...slot, ...t };
+    }
+    if (placed) {
+      out.push(placed);
+      used.add(Math.round((parseIso(placed.date) - parseIso(iso(today))) / LC_TAG));
+    }
+  });
+  return out.sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
+}
+function openWeekPlan() {
+  const proposal = weekPlanProposal();
+  weekPlanDraft = proposal;
+  const rows = weekLast().map((d) => {
+    const add = proposal.filter((p) => p.date === d.ds).reduce((n, p) => n + (p.end - p.start), 0);
+    const total = d.h + add / 60;
+    return { ...d, add, total, warn: total > WOCHE_STUNDEN_MAX || d.due >= 4 || d.exams > 0 };
+  });
+  const warn = rows.filter((r) => r.warn);
+  const bars = rows.map((r) => `<div class="wl-col" title="${WEEKDAYS_LONG[(r.d.getDay() + 6) % 7]} · ${r.total.toFixed(1).replace(".", ",")} h · ${r.due} offene Aufgaben"><span class="wl-val">${r.total ? r.total.toFixed(1).replace(".", ",") : "–"}</span><div class="wl-track"><i style="height:${Math.min(100, Math.round((r.total / 8) * 100))}%;background:${r.warn ? "var(--now)" : "var(--accent)"}"></i></div><b>${WEEKDAYS[(r.d.getDay() + 6) % 7]}</b><small>${parseIso(r.ds).getDate()}.</small></div>`).join("");
+  const plan = proposal.length
+    ? proposal.map((p) => `<div class="listrow"><span class="pdot" style="background:${colorOf(p.name)}"></span><div class="grow"><b>${esc(p.name)}</b><div class="muted">${WEEKDAYS_LONG[(parseIso(p.date).getDay() + 6) % 7]} ${fmtD(parseIso(p.date))} · ${fmtMin(p.start)}–${fmtMin(p.end)} · ${esc(p.topic)}</div></div></div>`).join("")
+    : `<div class="muted">Keine offenen Themen mit Klausurtermin – lege zuerst eine Klausur und Themen an.</div>`;
+  openModal(`<h3>Woche planen</h3>
+    <p class="muted" style="margin-top:0">Vorschlag für die nächsten 7 Tage. Lernblöcke kommen nur in freie Zeiten und vor die jeweilige Prüfung.</p>
+    <div class="wl-bars">${bars}</div>
+    <div class="${warn.length ? "push-warn" : "muted"}" style="margin:12px 0">${warn.length
+      ? `<b>Lastwarnung:</b> ${warn.map((r) => `${WEEKDAYS_LONG[(r.d.getDay() + 6) % 7]} ${r.total.toFixed(1).replace(".", ",")} h${r.due >= 4 ? ` · ${r.due} Aufgaben` : ""}${r.exams ? " · Klausur" : ""}`).join(" · ")}`
+      : "Die Woche ist von der Last her machbar."}</div>
+    <div class="sec-title">Vorschlag · ${proposal.length} ${proposal.length === 1 ? "Block" : "Blöcke"} je 60 Min</div>
+    ${plan}
+    <div class="sheet-actions">
+      <button class="btn ghost" data-act="mclose">Abbrechen</button>
+      <div class="right"><button class="btn" data-act="weekplanapply" ${proposal.length ? "" : "disabled"}>Lernblöcke anlegen</button></div>
+    </div>`);
+}
+function applyWeekPlan() {
+  const list = weekPlanDraft || [];
+  if (!list.length) return;
+  for (const p of list) state.events.push({ id: uid(), name: p.name, date: p.date, start: p.start, end: p.end, room: "Lernblock", desc: "Lernblock · " + p.topic });
+  weekPlanDraft = null;
+  closeModal();
+  commit();
+  showToast(`${list.length} ${list.length === 1 ? "Lernblock" : "Lernblöcke"} in den Kalender gelegt`);
+}
+
+// Dashboard-Karte „Prüfungsreife“ mit Wochenlast
+function cockpitHTML() {
+  if (!Object.keys(state.modules).length) return "";
+  const ready = pruefungsreife();
+  const load = weekLast();
+  const avg = ready.length ? Math.round(ready.reduce((n, r) => n + r.score, 0) / ready.length) : 0;
+  const rows = ready.length
+    ? ready.slice(0, 4).map((r) => `<div class="ready-row">
+        <div class="ready-top"><span class="pdot" style="background:${r.m.color}"></span><b class="grow">${esc(r.name)}</b>
+          <span class="ready-pill" style="color:${r.color};border-color:${r.color}">${r.status}</span>
+          <span class="muted">${r.tage === 0 ? "heute" : "in " + r.tage + " T."}</span></div>
+        <div class="progress" style="height:7px;margin:7px 0 5px"><div style="width:${r.score}%;background:${r.color}"></div></div>
+        <div class="muted ready-next">${r.score} % · ${esc(r.next)}</div>
+      </div>`).join("") + (ready.length > 4 ? `<div class="muted" style="font-size:12px;margin-top:4px">… und ${ready.length - 4} weitere</div>` : "")
+    : `<div class="muted">Noch keine Klausur mit Termin. Lege eine Klausur als To-Do an, dann erscheint hier die Prüfungsreife.</div>`;
+  const warn = load.filter((d) => d.warn);
+  const bars = load.map((d) => `<div class="wl-col small" title="${WEEKDAYS_LONG[(d.d.getDay() + 6) % 7]} · ${d.h.toFixed(1).replace(".", ",")} h · ${d.due} offene Aufgaben"><div class="wl-track"><i style="height:${Math.min(100, Math.round((d.h / 8) * 100))}%;background:${d.warn ? "var(--now)" : "var(--accent)"}"></i></div><b>${WEEKDAYS[(d.d.getDay() + 6) % 7]}</b></div>`).join("");
+  const focus = ready[0];
+  return `<div class="card cockpit">
+    <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px">
+      <h3 style="margin:0">Prüfungsreife</h3>
+      <div><b style="font-size:20px">${ready.length ? avg + " %" : "–"}</b><span class="muted"> Ø bereit</span></div>
+    </div>
+    <p class="muted" style="margin:6px 0 10px">Aus Themen, Notizen, Wissenslücken und Auffrischungen. Die nächste Prüfung steht oben.</p>
+    ${rows}
+    <div class="sec-title" style="margin-top:14px">Last diese Woche</div>
+    <div class="wl-bars small">${bars}</div>
+    <div class="${warn.length ? "push-warn" : "muted"}" style="margin-top:8px">${warn.length
+      ? `<b>${warn.length} ${warn.length === 1 ? "Tag ist" : "Tage sind"} voll:</b> ${warn.map((d) => `${WEEKDAYS_LONG[(d.d.getDay() + 6) % 7]} ${d.h.toFixed(1).replace(".", ",")} h${d.due >= 4 ? ` · ${d.due} Aufgaben` : ""}${d.exams ? " · Klausur" : ""}`).join(", ")}`
+      : "Keine Überlast erkennbar."}</div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">
+      <button class="btn" data-act="weekplan">Woche planen</button>
+      ${focus ? `<button class="btn ghost" data-act="lernplan" data-m="${enc(focus.name)}">Lernplan ${esc(focus.name)}</button>` : ""}
+    </div>
+  </div>`;
+}
+
 // Dashboard-Karte „Lerncoach“
 function lerncoachHTML() {
   if (!Object.keys(state.modules).length) return "";
@@ -312,7 +489,11 @@ function lerncoachHTML() {
     ? wdh.slice(0, 8).map((x) => `<div class="listrow" style="flex-direction:column;align-items:flex-start;gap:6px">
         <div><b>Zeit zur Auffrischung: ${esc(notizTitel(x.name, x.m, x.n))}</b> <span class="muted">${x.ueber ? `überfällig seit ${x.ueber} ${x.ueber === 1 ? "Tag" : "Tagen"}` : "heute fällig"}</span></div>
         <div class="muted" style="font-size:13px">${esc((x.n.done || x.n.unklar || "").slice(0, 120))}</div>
-        <button class="btn ghost btn-sm" data-act="wdhmark" data-m="${enc(x.name)}" data-id="${x.n.id}">Als wiederholt markieren</button>
+        <div class="muted" style="font-size:12px">Intervall ${x.stufe} ${x.stufe === 1 ? "Tag" : "Tagen"} · auf „Gewusst“ wächst es, auf „Nochmal“ beginnt es morgen neu.</div>
+        <div class="row" style="gap:6px;flex-wrap:wrap">
+          <button class="btn btn-sm" data-act="wdhgood" data-m="${enc(x.name)}" data-id="${x.n.id}">Gewusst</button>
+          <button class="btn ghost btn-sm" data-act="wdhagain" data-m="${enc(x.name)}" data-id="${x.n.id}">Nochmal</button>
+        </div>
       </div>`).join("") + (wdh.length > 8 ? `<div class="muted">… und ${wdh.length - 8} weitere</div>` : "")
     : `<div class="muted">Heute steht nichts zur Auffrischung an.</div>`;
 

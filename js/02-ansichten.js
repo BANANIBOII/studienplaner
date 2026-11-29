@@ -175,7 +175,7 @@ function dashFoldHTML(key, title, body) {
 }
 
 // Am Handy sortierbare Abschnitte des Dashboards (die „Mehr“-Klappen bleiben ein Block)
-const MOBILE_SECTIONS = ["now", "plan", "todo", "count", "next", "coach", "more"];
+const MOBILE_SECTIONS = ["now", "plan", "todo", "count", "next", "ready", "coach", "more"];
 let dashSectionIds = [];
 
 // Beim Überschreiten der Breite für die zweispaltige Ansicht neu rendern
@@ -230,6 +230,7 @@ function viewDashboard() {
   const rueckCard = rueckblickCard();
   const nowCard = nowLectureHTML(now);
   const coachCard = lerncoachHTML();
+  const cockpitCard = cockpitHTML();
   const isPhone = window.innerWidth < 800;
   const isWide = window.innerWidth >= 1200;
   // Mensa, Rückblick und Links sind einzeln aufklappbar statt hinter einem Sammelknopf
@@ -244,8 +245,8 @@ function viewDashboard() {
   // Breite Fenster bekommen zwei Spalten: links Plan und Countdown, rechts Lerncoach und To-Dos.
   // Schmalere Fenster behalten die gewohnte Reihenfolge (Plan, To-Dos, Countdown, dann Lerncoach).
   const flow = isWide
-    ? `${nowCard ? `<div style="margin-bottom:18px">${nowCard}</div>` : ""}<div class="dash-wide"><div class="dash-col-main">${planCard}${countCard}</div><div class="dash-col-side">${coachCard}${todoCard}</div></div><div style="margin-top:18px">${nextCard}</div>${moreHTML}`
-    : `${nowCard ? `<div style="margin-bottom:18px">${nowCard}</div>` : ""}${coachTop}<div class="dash-main">${planCard}<div class="dash-side">${todoCard}${countCard}</div></div><div style="margin-top:18px">${nextCard}</div>${coachBottom}${moreHTML}`;
+    ? `${nowCard ? `<div style="margin-bottom:18px">${nowCard}</div>` : ""}<div class="dash-wide"><div class="dash-col-main">${planCard}${countCard}</div><div class="dash-col-side">${coachCard}${todoCard}</div></div><div style="margin-top:18px">${nextCard}</div>${cockpitCard ? `<div style="margin-top:18px">${cockpitCard}</div>` : ""}${moreHTML}`
+    : `${nowCard ? `<div style="margin-bottom:18px">${nowCard}</div>` : ""}${coachTop}<div class="dash-main">${planCard}<div class="dash-side">${todoCard}${countCard}</div></div><div style="margin-top:18px">${nextCard}</div>${cockpitCard ? `<div style="margin-top:18px">${cockpitCard}</div>` : ""}${coachBottom}${moreHTML}`;
   const items = [
     ...(isPhone ? [] : [coachItem]),
     { id: "now", w: 12, h: 4, html: nowCard },
@@ -253,6 +254,7 @@ function viewDashboard() {
     { id: "todo", w: 5, nw: 5, h: 12, html: todoCard },
     { id: "count", w: 5, nw: 5, h: 8, html: countCard },
     { id: "next", w: 12, h: 4, html: nextCard },
+    { id: "ready", w: 12, h: 12, html: cockpitCard },
     ...(isPhone ? [coachItem] : []),
     { id: "mensa", w: 5, h: 8, html: mensaCard },
     { id: "rueck", w: 7, h: 8, html: rueckCard },
@@ -266,6 +268,7 @@ function viewDashboard() {
     todo: `<div class="dash-main">${todoCard}</div>`,
     count: `<div class="dash-main">${countCard}</div>`,
     next: `<div style="margin-top:18px">${nextCard}</div>`,
+    ready: cockpitCard ? `<div style="margin-top:18px">${cockpitCard}</div>` : "",
     coach: coachCard,
     more: moreHTML,
   };
@@ -1302,10 +1305,11 @@ function gradeOverviewHTML() {
 const GOAL_DEFAULTS = { avg: 2.5, ects: 180 };
 function gradeGoal() {
   const g = (state.settings && state.settings.gradeGoal) || {};
-  const avg = Number(g.avg), ects = Number(g.ects);
+  const avg = Number(g.avg), ects = Number(g.ects), scenario = Number(g.scenario);
   return {
     avg: Number.isFinite(avg) && avg >= 1 && avg <= 5 ? avg : GOAL_DEFAULTS.avg,
     ects: Number.isFinite(ects) && ects > 0 && ects <= 400 ? Math.round(ects) : GOAL_DEFAULTS.ects,
+    scenario: Number.isFinite(scenario) && scenario >= 1 && scenario <= 5 ? scenario : 2.0,
   };
 }
 function gradeGoalStats() {
@@ -1315,9 +1319,17 @@ function gradeGoalStats() {
   const sumProd = g.rows.reduce((n, r) => n + r.grade * r.ects, 0);
   // Note, die in den fehlenden ECTS im Schnitt nötig ist (1,0 ist die beste Note)
   const need = missing > 0 ? (goal.avg * goal.ects - sumProd) / missing : 0;
-  const openMods = Object.keys(state.modules)
-    .filter((n) => !GRADE_OK(state.modules[n].grade) && Number(state.modules[n].ects) > 0).length;
-  return { ...g, goal, done, missing, need, sumProd, openMods, pct: goal.ects ? Math.min(100, Math.round((done / goal.ects) * 100)) : 0 };
+  const openList = Object.keys(state.modules)
+    .filter((n) => !GRADE_OK(state.modules[n].grade) && Number(state.modules[n].ects) > 0)
+    .map((n) => ({ name: n, ects: Math.round(Number(state.modules[n].ects)), color: state.modules[n].color }));
+  const openMods = openList.length;
+  const openEcts = openList.reduce((n, x) => n + x.ects, 0);
+  // Szenario: alle offenen Module mit der gewählten Note. Best- und Schwächstfall zeigen die Grenzen.
+  const total = done + openEcts;
+  const projected = total ? (sumProd + openEcts * goal.scenario) / total : 0;
+  const best = total ? (sumProd + openEcts * 1) / total : 0;
+  const worst = total ? (sumProd + openEcts * 5) / total : 0;
+  return { ...g, goal, done, missing, need, sumProd, openMods, openList, openEcts, projected, best, worst, pct: goal.ects ? Math.min(100, Math.round((done / goal.ects) * 100)) : 0 };
 }
 function gradeGoalHTML() {
   const g = gradeGoalStats(), goal = g.goal;
@@ -1336,6 +1348,17 @@ function gradeGoalHTML() {
     <div class="progress" style="margin-top:14px"><div style="width:${g.pct}%;background:var(--accent)"></div></div>
     <div class="muted" style="margin-top:6px">${g.done} von ${goal.ects} ECTS (${g.pct} %)${g.rows.length ? ` · bisher Ø ${fmtGrade(g.avg)}` : ""}${g.openMods ? ` · ${g.openMods} Module ohne Note` : ""}</div>
     <div style="margin-top:10px;line-height:1.5">${line}</div>
+    ${g.openEcts ? `<div class="scenario">
+      <div class="row" style="justify-content:space-between;gap:6px"><b>Was wäre, wenn …</b><span class="muted">${g.openEcts} ECTS noch offen</span></div>
+      <label class="muted" style="display:block;margin-top:8px">Erwartete Note in den offenen Modulen: <b>${fmtGrade(goal.scenario)}</b></label>
+      <input type="range" min="1" max="5" step="0.1" value="${goal.scenario}" data-change="gradegoal" data-f="scenario" style="width:100%">
+      <div class="scenario-grid">
+        <div><span class="muted">Dann Ø</span><b>${fmtGrade(g.projected)}</b></div>
+        <div><span class="muted">Bestenfall 1,0</span><b>${fmtGrade(g.best)}</b></div>
+        <div><span class="muted">Schwächster Fall 5,0</span><b>${fmtGrade(g.worst)}</b></div>
+      </div>
+      <div class="muted" style="font-size:12px;margin-top:6px">Offen: ${g.openList.map((x) => esc(x.name)).join(", ")}</div>
+    </div>` : ""}
   </div>`;
 }
 function gradeGoalLine(g) {
