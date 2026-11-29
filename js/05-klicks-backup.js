@@ -283,6 +283,8 @@ document.addEventListener("click", async (e) => {
     case "kichatdrop": await kiChatDrop(el.dataset.id); break;
     case "nbopen": { const u = safeUrl(state.modules[dec(el.dataset.m)]?.notebookUrl); if (u) window.open(u, "_blank", "noopener"); break; }
     case "nbprompt": await lernPromptKopieren(dec(el.dataset.m)); break;
+    case "notexport": exportModuleNotes(dec(el.dataset.m)); break;
+    case "lernplan": openLernplanModal(dec(el.dataset.m)); break;
     case "wdhmark": wdhMarkieren(dec(el.dataset.m), el.dataset.id); break;
     case "unklarok": unklarErledigen(dec(el.dataset.m), el.dataset.id, el.dataset.p); break;
     case "lcopen": ui.tab = "protokolle"; ui.modOpen = dec(el.dataset.m); ui.topicOpen = null; commit(); window.scrollTo(0, 0); break;
@@ -1303,6 +1305,24 @@ document.addEventListener("submit", async (e) => {
     if (raw && !url) { showToast("Bitte einen https-Link eingeben"); return; }
     if (url) m.notebookUrl = url; else delete m.notebookUrl;
     commit();
+    return;
+  }
+  if (f.dataset.form === "lernplan") {
+    const name = dec(f.dataset.m);
+    const mod = state.modules[name];
+    if (!mod) return;
+    const len = Math.min(180, Math.max(15, Number(data.len) || 60));
+    const time = /^\d{2}:\d{2}$/.test(data.time || "") ? data.time : "17:00";
+    const openN = mod.topics.filter((t) => !topicComplete(mod, t)).length;
+    const slots = lernplanSlots(name, time, len);
+    if (!slots.length) { showToast("Keine freien Lernzeiten gefunden"); return; }
+    // Name bleibt der Modulname, damit ein Tipp auf den Block die richtige Notiz öffnet
+    for (const s of slots) state.events.push({ id: uid(), name, date: s.date, start: s.start, end: s.end, room: "Lernblock", desc: "Lernblock · " + s.topic });
+    closeModal();
+    commit();
+    showToast(slots.length < openN
+      ? `${slots.length} Lernblöcke angelegt – für ${openN - slots.length} Themen war vor der Klausur kein Platz mehr`
+      : `${slots.length} Lernblöcke angelegt`);
     return;
   }
   if (f.dataset.form === "geminikey") {

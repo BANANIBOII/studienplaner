@@ -168,8 +168,116 @@ function notebookCardHTML(name, m) {
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">
       ${url ? `<button class="btn" data-act="nbopen" data-m="${n}">Notebook öffnen</button>` : ""}
       <button class="btn ghost" data-act="nbprompt" data-m="${n}">Lern-Prompt kopieren &amp; Notebook öffnen</button>
+      <button class="btn ghost" data-act="notexport" data-m="${n}">Notizen als Markdown</button>
+      <button class="btn ghost" data-act="lernplan" data-m="${n}">Lernplan anlegen</button>
     </div>
   </div>`;
+}
+
+// Notizen eines Moduls als Markdown: zum Aufheben, Durchsuchen und Hochladen in NotebookLM
+function moduleMarkdown(name) {
+  const m = state.modules[name];
+  if (!m) return "";
+  const k = klausurOf(name);
+  const md = [`# ${name}`, ""];
+  if (k) md.push(`**Klausur:** ${fmtD(parseIso(k.date))}`, "");
+  md.push(`**Stand:** ${fmtD(new Date())}`, "");
+  if (m.topics.length) {
+    md.push("## Themen", "");
+    m.topics.forEach((t) => md.push(`- [${topicComplete(m, t) ? "x" : " "}] ${t.title}`));
+    md.push("");
+  }
+  const notes = m.notes.slice().sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")) || (a.created || 0) - (b.created || 0));
+  md.push("## Notizen", "");
+  for (const n of notes) {
+    const thema = n.topicId ? (m.topics.find((t) => t.id === n.topicId) || {}).title : "";
+    md.push(`### ${fmtD(parseIso(n.date))}${thema ? " · " + thema : ""}`, "");
+    for (const line of String(n.done || "").split("\n")) {
+      const l = line.trim();
+      if (!l) continue;
+      md.push(l.startsWith("•") || l.startsWith("-") ? "- " + l.replace(/^[•\-]\s*/, "") : l);
+    }
+    const offen = noteUnklar(n).filter((p) => !p.done && p.text.trim());
+    if (offen.length) {
+      md.push("", "**Unklar:**");
+      offen.forEach((p) => md.push(`- ${p.text.trim()}`));
+    }
+    md.push("");
+  }
+  return md.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+}
+function exportModuleNotes(name) {
+  const m = state.modules[name];
+  if (!m) return;
+  if (!m.notes.length && !m.topics.length) { showToast("Dieses Modul hat noch keine Notizen."); return; }
+  const slug = name.toLowerCase().replace(/[^a-z0-9äöüß]+/gi, "-").replace(/^-+|-+$/g, "") || "modul";
+  const blob = new Blob([moduleMarkdown(name)], { type: "text/markdown;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `studienplaner-${slug}-notizen.md`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast(`Notizen als Markdown gespeichert (${m.notes.length} Einträge)`);
+}
+
+// Lernplan: offene Themen als Lernblöcke in den Kalender legen
+function lernplanSlots(name, time, len) {
+  const m = state.modules[name];
+  if (!m) return [];
+  const open = m.topics.filter((t) => !topicComplete(m, t));
+  if (!open.length) return [];
+  const k = klausurOf(name);
+  const today = iso(new Date());
+  // Der Tag vor der Klausur bleibt frei; ohne Termin verteilt sich der Plan über drei Wochen.
+  const days = k ? Math.max(0, Math.round((parseIso(k.date) - parseIso(today)) / LC_TAG) - 1) : 21;
+  const span = Math.max(0, Math.min(days, 3 * open.length));
+  const last = k ? iso(addDays(parseIso(k.date), -1)) : "";
+  const startMin = toMin(time || "17:00");
+  const out = [];
+  open.forEach((t, i) => {
+    const offset = open.length === 1 ? 0 : Math.round((i * span) / (open.length - 1));
+    const date = iso(addDays(parseIso(today), offset));
+    const slot = placeLernBlock(date, startMin, len, last, out);
+    if (slot) out.push({ ...slot, topic: t.title });
+  });
+  return out;
+}
+// Ersten freien Platz ab der gewünschten Uhrzeit suchen, sonst am nächsten Tag.
+// lastDate begrenzt die Suche auf die Zeit vor der Klausur, planned sind die bereits
+// gelegten Blöcke dieses Plans (sonst würden zwei Themen am selben Tag übereinander liegen).
+function placeLernBlock(date, startMin, len, lastDate, planned) {
+  let d = date, s = startMin;
+  for (let guard = 0; guard < 80; guard++) {
+    if (lastDate && d > lastDate) return null;
+    if (s + len > 22 * 60) { d = iso(addDays(parseIso(d), 1)); s = startMin; continue; }
+    const taken = (planned || []).some((p) => p.date === d && p.start < s + len && s < p.end);
+    if (!taken && !lernSlotBusy(d, s, s + len)) return { date: d, start: s, end: s + len };
+    s += 30;
+  }
+  return null;
+}
+function lernSlotBusy(date, s, e) {
+  if (state.events.some((ev) => ev.date === date && !ev.cancelled && ev.start != null && ev.end != null && ev.start < e && s < ev.end)) return true;
+  return state.todos.some((t) => t.date === date && t.time && !t.done
+    && toMin(t.time) < e && s < toMin(t.time) + (Number(t.duration) || DEFAULT_DURATION));
+}
+function openLernplanModal(name) {
+  const m = state.modules[name];
+  if (!m) return;
+  const open = m.topics.filter((t) => !topicComplete(m, t));
+  if (!open.length) { showToast("Alle Themen sind erledigt – nichts zu planen."); return; }
+  const k = klausurOf(name);
+  const tage = k ? tageBis(k.date) : 0;
+  openModal(`<h3>Lernplan anlegen</h3>
+    <p class="muted" style="margin-top:0">${open.length} offene Themen${k ? ` · Klausur in ${tage} ${tage === 1 ? "Tag" : "Tagen"}` : " · kein Klausurtermin eingetragen"}. Jedes Thema wird ein Lernblock im Kalender.</p>
+    <form data-form="lernplan" data-m="${enc(name)}">
+      <div class="grid2">
+        <div><label class="muted">Uhrzeit</label><input type="time" name="time" value="17:00" required></div>
+        <div><label class="muted">Blocklänge</label><select name="len">${[30, 45, 60, 90].map((v) => `<option value="${v}" ${v === 60 ? "selected" : ""}>${v} Min</option>`).join("")}</select></div>
+      </div>
+      <p class="muted" style="margin-top:10px">Verteilt über die Tage bis zur Klausur, belegt nur freie Zeiten und lässt den letzten Tag vor der Prüfung frei.</p>
+      <button class="btn wide">Lernblöcke anlegen</button>
+    </form>`);
 }
 
 // Dashboard-Karte „Lerncoach“
@@ -187,7 +295,7 @@ function lerncoachHTML() {
         <span class="muted">Klausur in ${focus.tage} ${focus.tage === 1 ? "Tag" : "Tagen"} · ${focus.offen} offene ${focus.offen === 1 ? "Thema" : "Themen"}</span>
         <b style="font-size:1.15rem">${esc(focus.name)}</b>
         <span>Empfehlung: ${focus.proTag} ${focus.proTag === 1 ? "Thema" : "Themen"} pro Tag bis zur Prüfung</span>
-        <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn" data-act="nbprompt" data-m="${enc(focus.name)}">Lern-Prompt kopieren &amp; Notebook öffnen</button></div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn" data-act="nbprompt" data-m="${enc(focus.name)}">Lern-Prompt kopieren</button><button class="btn ghost" data-act="lernplan" data-m="${enc(focus.name)}">Lernplan anlegen</button></div>
       </div>`
     : `<div class="muted">Lege eine Klausur an (To-Do, Art „Klausur“, mit Modul). Dann zeige ich hier das dringendste Modul.</div>`;
 
