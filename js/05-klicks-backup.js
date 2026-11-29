@@ -281,6 +281,11 @@ document.addEventListener("click", async (e) => {
     case "kichatkal": kiChatKal(el.dataset.id); break;
     case "kichatretry": await kiChatRetry(el.dataset.id); break;
     case "kichatdrop": await kiChatDrop(el.dataset.id); break;
+    case "nbopen": { const u = safeUrl(state.modules[dec(el.dataset.m)]?.notebookUrl); if (u) window.open(u, "_blank", "noopener"); break; }
+    case "nbprompt": await lernPromptKopieren(dec(el.dataset.m)); break;
+    case "wdhmark": wdhMarkieren(dec(el.dataset.m), el.dataset.id); break;
+    case "unklarok": unklarErledigen(dec(el.dataset.m), el.dataset.id); break;
+    case "lcopen": ui.tab = "protokolle"; ui.modOpen = dec(el.dataset.m); ui.topicOpen = null; commit(); window.scrollTo(0, 0); break;
     case "dtoday": ui.dayDate = iso(new Date()); ui.anim = null; render(); break;
     case "planview": planToggle(); break;
     case "mensanav": mensaStep(Number(el.dataset.v)); break;
@@ -1241,6 +1246,16 @@ document.addEventListener("submit", async (e) => {
     kiChatOpen();
     return;
   }
+  if (f.dataset.form === "modnotebook") {
+    const m = state.modules[dec(f.dataset.m)];
+    if (!m) return;
+    const raw = String(data.url || "").trim();
+    const url = raw ? safeUrl(raw) : "";
+    if (raw && !url) { showToast("Bitte einen https-Link eingeben"); return; }
+    if (url) m.notebookUrl = url; else delete m.notebookUrl;
+    commit();
+    return;
+  }
   if (f.dataset.form === "geminikey") {
     const key = (data.key || "").trim();
     if (!key) return;
@@ -1355,11 +1370,11 @@ document.addEventListener("submit", async (e) => {
       if (data.id) {
         const n = mod.notes.find((x) => x.id === data.id);
         if (n) {
-          Object.assign(n, { date: data.date, done: data.done.trim(), todo: "" });
+          Object.assign(n, { date: data.date, done: data.done.trim(), todo: "", unklar: (data.unklar || "").trim() });
           if (topicId) n.topicId = topicId; else delete n.topicId;
         }
       } else {
-        const entry = { id: uid(), date: data.date, done: data.done.trim(), todo: "", created: Date.now() };
+        const entry = { id: uid(), date: data.date, done: data.done.trim(), todo: "", unklar: (data.unklar || "").trim(), created: Date.now() };
         if (topicId) entry.topicId = topicId;
         mod.notes.push(entry);
         if (f.dataset.draft) { try { localStorage.removeItem(f.dataset.draft); } catch (_) {} }

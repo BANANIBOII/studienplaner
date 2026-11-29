@@ -201,13 +201,15 @@ function viewDashboard() {
   const nextCard = nextDeadlineCard();
   const rueckCard = rueckblickCard();
   const nowCard = nowLectureHTML(now);
+  const coachCard = lerncoachHTML();
   // Am Handy stehen Stundenplan und To-Dos zuerst; Mensa, Rückblick und Links liegen hinter einem Knopf.
   const isPhone = window.innerWidth < 800;
   const folded = isPhone && !ui.dashMore;
   const extraHtml = `<div style="margin-top:18px">${mensaCard}</div><div style="margin-top:18px">${rueckCard}</div><div style="margin-top:18px">${linksCard}</div>`;
   const moreBtn = `<div style="margin-top:18px"><button class="btn ghost" data-act="dashmore" style="width:100%">Mensa, Rückblick und Links ${folded ? "anzeigen" : "ausblenden"}</button></div>`;
-  const flow = `${nowCard ? `<div style="margin-bottom:18px">${nowCard}</div>` : ""}<div class="dash-main">${planCard}<div class="dash-side">${todoCard}${countCard}</div></div><div style="margin-top:18px">${nextCard}</div>${folded ? "" : extraHtml}${moreBtn}`;
+  const flow = `${nowCard ? `<div style="margin-bottom:18px">${nowCard}</div>` : ""}${coachCard ? `<div style="margin-bottom:18px">${coachCard}</div>` : ""}<div class="dash-main">${planCard}<div class="dash-side">${todoCard}${countCard}</div></div><div style="margin-top:18px">${nextCard}</div>${folded ? "" : extraHtml}${moreBtn}`;
   const items = [
+    { id: "coach", w: 12, h: 10, html: coachCard },
     { id: "now", w: 12, h: 4, html: nowCard },
     { id: "plan", w: 7, nw: 7, h: 20, html: planCard },
     { id: "todo", w: 5, nw: 5, h: 12, html: todoCard },
@@ -1363,6 +1365,7 @@ function cardHTML(name, dim) {
         <div class="muted">${done} von ${total} Themen fertig · ${m.notes.length} Einträge</div></div>
       <button class="btn ghost menu-btn" data-act="mmenu" data-m="${enc(name)}" title="Optionen">${ICON.more}</button>
     </div>
+    ${safeUrl(m.notebookUrl) ? `<div style="margin-top:8px"><button class="btn ghost btn-sm" data-act="nbopen" data-m="${enc(name)}">Notebook öffnen</button></div>` : ""}
     <div class="progress"><div style="width:${pct}%;background:${m.color}"></div></div>
   </div>`;
 }
@@ -1476,6 +1479,7 @@ function viewModuleDetail(name) {
       <div class="progress"><div style="width:${pct}%;background:${m.color}"></div></div>
     </div>
     ${linksCardHTML(name, m)}
+    ${notebookCardHTML(name, m)}
     ${gradeCardHTML(name, m)}
     <div class="card">
       <div class="sec-title">Themen</div>
@@ -1535,6 +1539,7 @@ function noteBlock(name, x) {
     <div class="grow">
       <div class="muted note-date">${fmtD(parseIso(x.date))}</div>
       <div class="note-text">${esc(x.done)}</div>
+      ${x.unklar ? `<div class="muted note-text" style="font-size:13px">Unklar: ${esc(x.unklar)}</div>` : ""}
     </div>
     <button class="btn ghost" data-act="nedit" data-id="${x.id}" data-m="${enc(name)}" title="Bearbeiten">${ICON.edit}</button>
     <button class="btn ghost" data-act="ndel" data-id="${x.id}" data-m="${enc(name)}" title="Löschen">${ICON.x}</button>

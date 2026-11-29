@@ -1001,7 +1001,10 @@ function openNoteModal(name, date, noteId, presetTopic) {
           <input name="topic" class="topic-input" list="topicList" autocomplete="off" placeholder="Thema" value="${esc(topicTxt)}">
           <datalist id="topicList">${m.topics.map((t) => `<option value="${esc(t.title)}">`).join("")}</datalist>
         </div>
+        <label class="muted">Behandelt / Themen</label>
         <textarea name="done" class="autogrow" rows="3" placeholder="Schreib einfach los. Stichpunkte reichen.">${esc(text)}</textarea>
+        <label class="muted">Unklar / Klausurrelevant</label>
+        <textarea name="unklar" class="autogrow" rows="2" placeholder="Was muss ich noch vertiefen?">${esc((note && note.unklar) || "")}</textarea>
         <button class="btn wide">${note ? "Ändern" : "Speichern"}</button>
       </form>
       ${hist.length ? `<h4 class="note-hist-title">Früher an diesem Tag</h4>` + hist.map((x) => noteBlock(name, x)).join("") : ""}
