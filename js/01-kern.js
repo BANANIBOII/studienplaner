@@ -622,6 +622,17 @@ function normalize(s) {
   }
   return out;
 }
+// Wissenslücken einer Notiz: neue Notizen haben eine Liste (einzeln abhakbar). Ältere mit
+// einem Textfeld werden beim Lesen umgewandelt, damit nichts verloren geht.
+function noteUnklar(n) {
+  if (!n) return [];
+  if (Array.isArray(n.unklarList)) return n.unklarList;
+  return String(n.unklar || "").split("\n").map((t) => t.trim()).filter(Boolean)
+    .map((text, i) => ({ id: n.id + "-u" + i, text, done: !!n.unklarErledigt }));
+}
+function noteUnklarText(n) {
+  return noteUnklar(n).filter((p) => !p.done).map((p) => p.text.trim()).filter(Boolean).join("\n");
+}
 function loadLocal() {
   try {
     const s = JSON.parse(localStorage.getItem(LS_KEY));

@@ -1002,15 +1002,47 @@ function openNoteModal(name, date, noteId, presetTopic) {
           <datalist id="topicList">${m.topics.map((t) => `<option value="${esc(t.title)}">`).join("")}</datalist>
         </div>
         <label class="muted">Behandelt / Themen</label>
-        <textarea name="done" class="autogrow" rows="3" placeholder="Schreib einfach los. Stichpunkte reichen.">${esc(text)}</textarea>
+        <textarea name="done" id="noteDone" class="autogrow" rows="3" placeholder="Schreib einfach los. Stichpunkte reichen. Oder tippe unten ein Thema an.">${esc(text)}</textarea>
+        ${m.topics.length ? `<div class="tchips" aria-label="Themen übernehmen">${m.topics.map((t) => `<label class="tchip${t.done ? " is-done" : ""}"><input type="checkbox" data-topicpick data-id="${t.id}" value="${esc(t.title)}" ${t.done ? "checked disabled" : ""}><span>${esc(t.title)}</span></label>`).join("")}</div>` : ""}
         <label class="muted">Unklar / Klausurrelevant</label>
-        <textarea name="unklar" class="autogrow" rows="2" placeholder="Was muss ich noch vertiefen?">${esc((note && note.unklar) || "")}</textarea>
+        <div class="unklar-list" id="unklarRows">${(note && noteUnklar(note).length ? noteUnklar(note) : [{ id: "", text: "", done: false }]).map((p) => unklarRowHTML(p.id, p.text, p.done)).join("")}</div>
+        <button type="button" class="btn ghost btn-sm" data-act="unklaradd">+ Punkt</button>
+        <details class="note-split">
+          <summary>Aus Text übernehmen</summary>
+          <textarea id="splitText" rows="3" placeholder="Text aus dem Notebook einfügen. Zeilen mit ? oder „unklar“ landen bei Unklar, der Rest bei Behandelt."></textarea>
+          <button type="button" class="btn ghost btn-sm" data-act="notesplit">Aufteilen</button>
+        </details>
         <button class="btn wide">${note ? "Ändern" : "Speichern"}</button>
+        <button class="btn ghost wide" name="quick" value="1">${note ? "Nur Themen übernehmen" : "Vorlesung besucht – kurz speichern"}</button>
       </form>
       ${hist.length ? `<h4 class="note-hist-title">Früher an diesem Tag</h4>` + hist.map((x) => noteBlock(name, x)).join("") : ""}
     </div>`);
   const ta = document.querySelector("#modalRoot textarea.autogrow");
   if (ta) growNoteBox(ta);
+}
+
+// Eine Zeile für „Unklar“: Text, Haken für erledigt, Entfernen
+function unklarRowHTML(id, text, done) {
+  return `<div class="unklar-row" data-unklar-row data-id="${esc(id || "")}" data-text="${esc(text || "")}" data-done="${done ? "1" : ""}">
+    <input type="checkbox" ${done ? "checked" : ""} title="erledigt">
+    <input type="text" value="${esc(text || "")}" placeholder="Was ist noch unklar?" autocomplete="off">
+    <button type="button" class="btn ghost btn-sm" data-act="unklardel" title="Entfernen">${ICON.x}</button>
+  </div>`;
+}
+
+// Eingefügten Text aufteilen: Fragen und Unklarheiten nach „Unklar“, der Rest als Stichpunkte.
+// Bewusst ohne KI: nur Zeilen, ein paar Schlüsselwörter, sonst nichts.
+function splitNoteText(raw) {
+  const lines = String(raw || "").split(/\n+/)
+    .map((l) => l.replace(/^[\s\-–*•·]+/, "").replace(/^\d+[.)]\s+/, "").trim())
+    .filter((l) => l.length > 2);
+  const done = [], unklar = [];
+  for (const l of lines.slice(0, 40)) {
+    const s = l.length > 180 ? l.slice(0, 180) + "…" : l;
+    if (/\?|unklar|nicht verstanden|vertiefen|klären|wiederholen|nochmal|frage/i.test(s)) unklar.push(s);
+    else done.push(s);
+  }
+  return { done, unklar };
 }
 // Textbox wächst mit dem Text, bis etwa 60 % der Bildschirmhöhe
 function growNoteBox(el) {

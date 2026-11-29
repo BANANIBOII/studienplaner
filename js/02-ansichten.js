@@ -207,14 +207,19 @@ function viewDashboard() {
   const folded = isPhone && !ui.dashMore;
   const extraHtml = `<div style="margin-top:18px">${mensaCard}</div><div style="margin-top:18px">${rueckCard}</div><div style="margin-top:18px">${linksCard}</div>`;
   const moreBtn = `<div style="margin-top:18px"><button class="btn ghost" data-act="dashmore" style="width:100%">Mensa, Rückblick und Links ${folded ? "anzeigen" : "ausblenden"}</button></div>`;
-  const flow = `${nowCard ? `<div style="margin-bottom:18px">${nowCard}</div>` : ""}${coachCard ? `<div style="margin-bottom:18px">${coachCard}</div>` : ""}<div class="dash-main">${planCard}<div class="dash-side">${todoCard}${countCard}</div></div><div style="margin-top:18px">${nextCard}</div>${folded ? "" : extraHtml}${moreBtn}`;
+  // Am Handy steht der Lerncoach unter Plan und To-Dos, am PC oben als Tagesfokus.
+  const coachItem = { id: "coach", w: 12, h: 10, html: coachCard };
+  const coachTop = !isPhone && coachCard ? `<div style="margin-bottom:18px">${coachCard}</div>` : "";
+  const coachBottom = isPhone && coachCard ? `<div style="margin-top:18px">${coachCard}</div>` : "";
+  const flow = `${nowCard ? `<div style="margin-bottom:18px">${nowCard}</div>` : ""}${coachTop}<div class="dash-main">${planCard}<div class="dash-side">${todoCard}${countCard}</div></div><div style="margin-top:18px">${nextCard}</div>${coachBottom}${folded ? "" : extraHtml}${moreBtn}`;
   const items = [
-    { id: "coach", w: 12, h: 10, html: coachCard },
+    ...(isPhone ? [] : [coachItem]),
     { id: "now", w: 12, h: 4, html: nowCard },
     { id: "plan", w: 7, nw: 7, h: 20, html: planCard },
     { id: "todo", w: 5, nw: 5, h: 12, html: todoCard },
     { id: "count", w: 5, nw: 5, h: 8, html: countCard },
     { id: "next", w: 12, h: 4, html: nextCard },
+    ...(isPhone ? [coachItem] : []),
     { id: "mensa", w: 5, h: 8, html: mensaCard },
     { id: "rueck", w: 7, h: 8, html: rueckCard },
     ...linksItems(),
@@ -1539,7 +1544,7 @@ function noteBlock(name, x) {
     <div class="grow">
       <div class="muted note-date">${fmtD(parseIso(x.date))}</div>
       <div class="note-text">${esc(x.done)}</div>
-      ${x.unklar ? `<div class="muted note-text" style="font-size:13px">Unklar: ${esc(x.unklar)}</div>` : ""}
+      ${noteUnklar(x).filter((p) => !p.done && p.text.trim()).map((p) => `<div class="muted note-text" style="font-size:13px">Unklar: ${esc(p.text)}</div>`).join("")}
     </div>
     <button class="btn ghost" data-act="nedit" data-id="${x.id}" data-m="${enc(name)}" title="Bearbeiten">${ICON.edit}</button>
     <button class="btn ghost" data-act="ndel" data-id="${x.id}" data-m="${enc(name)}" title="Löschen">${ICON.x}</button>

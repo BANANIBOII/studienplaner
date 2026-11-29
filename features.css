@@ -1568,3 +1568,17 @@ mark { background: color-mix(in srgb, var(--accent) 32%, transparent); color: in
 
 /* Lerncoach */
 .coach-focus { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 12px; margin-top: 10px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+
+/* ===== Notizfenster: Themen antippen, Unklar-Punkte ===== */
+.tchips { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 12px; }
+.tchip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; cursor: pointer; }
+.tchip input { width: auto; margin: 0; flex: none; }
+.tchip.is-done { opacity: .55; }
+.tchip:has(input:checked) { border-color: var(--accent); color: var(--accent); }
+.unklar-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.unklar-row { display: flex; align-items: center; gap: 6px; }
+.unklar-row input[type="checkbox"] { width: auto; margin: 0; flex: none; }
+.unklar-row input[type="text"] { flex: 1; min-width: 0; }
+.unklar-row .btn-sm { flex: none; padding: 4px 8px; }
+.note-split { margin: 10px 0 14px; }
+.note-split summary { cursor: pointer; opacity: .8; font-size: 13px; margin-bottom: 6px; }

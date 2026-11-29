@@ -284,7 +284,7 @@ document.addEventListener("click", async (e) => {
     case "nbopen": { const u = safeUrl(state.modules[dec(el.dataset.m)]?.notebookUrl); if (u) window.open(u, "_blank", "noopener"); break; }
     case "nbprompt": await lernPromptKopieren(dec(el.dataset.m)); break;
     case "wdhmark": wdhMarkieren(dec(el.dataset.m), el.dataset.id); break;
-    case "unklarok": unklarErledigen(dec(el.dataset.m), el.dataset.id); break;
+    case "unklarok": unklarErledigen(dec(el.dataset.m), el.dataset.id, el.dataset.p); break;
     case "lcopen": ui.tab = "protokolle"; ui.modOpen = dec(el.dataset.m); ui.topicOpen = null; commit(); window.scrollTo(0, 0); break;
     case "dtoday": ui.dayDate = iso(new Date()); ui.anim = null; render(); break;
     case "planview": planToggle(); break;
@@ -572,6 +572,40 @@ document.addEventListener("click", async (e) => {
     case "nnew": openNoteModal(m, iso(new Date())); break;
     case "nnewt": openNoteModal(m, iso(new Date()), null, el.dataset.t); break;
     case "nedit": openNoteModal(m, null, id); break;
+    case "unklaradd": {
+      const box = document.getElementById("unklarRows");
+      if (!box) break;
+      box.insertAdjacentHTML("beforeend", unklarRowHTML("", "", false));
+      const inp = box.lastElementChild.querySelector('input[type="text"]');
+      if (inp) inp.focus();
+      break;
+    }
+    case "unklardel": {
+      const row = el.closest("[data-unklar-row]");
+      if (row) row.remove();
+      break;
+    }
+    case "notesplit": {
+      const src = document.getElementById("splitText");
+      const ta = document.getElementById("noteDone");
+      const box = document.getElementById("unklarRows");
+      if (!src || !ta || !box) break;
+      const parts = splitNoteText(src.value);
+      if (!parts.done.length && !parts.unklar.length) { showToast("Kein Text zum Aufteilen"); break; }
+      const lines = ta.value.split("\n").map((x) => x.trim()).filter(Boolean);
+      for (const l of parts.done) if (!lines.includes("• " + l)) lines.push("• " + l);
+      ta.value = lines.join("\n");
+      growNoteBox(ta);
+      // leere Zeilen zuerst weg, dann die neuen Unklar-Punkte anhängen
+      [...box.querySelectorAll("[data-unklar-row]")].forEach((r) => {
+        if (!r.querySelector('input[type="text"]').value.trim()) r.remove();
+      });
+      for (const l of parts.unklar) box.insertAdjacentHTML("beforeend", unklarRowHTML("", l, false));
+      if (!box.children.length) box.insertAdjacentHTML("beforeend", unklarRowHTML("", "", false));
+      src.value = "";
+      showToast(`${parts.done.length} Stichpunkte und ${parts.unklar.length} unklar übernommen`);
+      break;
+    }
     case "ndel": {
       if (!(await appConfirm("Eintrag in den Papierkorb verschieben?"))) break;
       const n = state.modules[m].notes.find((x) => x.id === id);
@@ -718,6 +752,19 @@ let colorTimer = null;
 
 document.addEventListener("change", async (e) => {
   const t = e.target;
+  // Thema im Notizfenster antippen: Stichpunkt an-/abwählen, Haken setzt das Speichern
+  if (t.matches && t.matches("[data-topicpick]")) {
+    const ta = document.getElementById("noteDone");
+    if (!ta) return;
+    const line = "• " + t.value.trim();
+    const lines = ta.value.split("\n").map((x) => x.trim()).filter(Boolean);
+    const at = lines.indexOf(line);
+    if (t.checked && at < 0) lines.push(line);
+    if (!t.checked && at >= 0) lines.splice(at, 1);
+    ta.value = lines.join("\n");
+    growNoteBox(ta);
+    return;
+  }
   if (t.dataset.change === "grade") {
     const mod = state.modules[dec(t.dataset.m)];
     if (!mod) return;
@@ -1229,6 +1276,8 @@ document.addEventListener("submit", async (e) => {
   if (!f.dataset.form) return;
   e.preventDefault();
   const data = Object.fromEntries(new FormData(f));
+  // Welcher Knopf geklickt wurde, steht nur am Ereignis (z. B. „Vorlesung besucht“)
+  if (e.submitter && e.submitter.name) data[e.submitter.name] = e.submitter.value;
 
   if (f.dataset.form === "kichat") {
     const t = String(data.text || "").trim();
@@ -1367,14 +1416,32 @@ document.addEventListener("submit", async (e) => {
         if (hit) topicId = hit.id;
         else { topicId = uid(); mod.topics.push({ id: topicId, title, done: false }); }
       }
+      // Unklar-Punkte aus dem Formular: geänderter Text gilt wieder als offen,
+      // damit ein neuer Gedanke nicht unter einem alten Haken verschwindet.
+      const unklarList = [...f.querySelectorAll("[data-unklar-row]")].map((row) => {
+        const txt = (row.querySelector('input[type="text"]').value || "").trim();
+        if (!txt) return null;
+        const changed = txt !== (row.dataset.text || "");
+        const box = row.querySelector('input[type="checkbox"]');
+        const done = !changed && !!box && box.checked;
+        return { id: row.dataset.id || uid(), text: txt, done };
+      }).filter(Boolean);
+      const unklar = unklarList.filter((p) => !p.done).map((p) => p.text).join("\n");
+      // Angetippte Themen gelten als behandelt
+      for (const c of f.querySelectorAll("[data-topicpick]:checked")) {
+        const tp = mod.topics.find((x) => x.id === c.dataset.id);
+        if (tp) tp.done = true;
+      }
+      const body = data.quick ? ((data.done || "").trim() || "Vorlesung besucht") : (data.done || "").trim();
       if (data.id) {
         const n = mod.notes.find((x) => x.id === data.id);
         if (n) {
-          Object.assign(n, { date: data.date, done: data.done.trim(), todo: "", unklar: (data.unklar || "").trim() });
+          Object.assign(n, { date: data.date, done: body, todo: "", unklarList, unklar });
+          delete n.unklarErledigt;
           if (topicId) n.topicId = topicId; else delete n.topicId;
         }
       } else {
-        const entry = { id: uid(), date: data.date, done: data.done.trim(), todo: "", unklar: (data.unklar || "").trim(), created: Date.now() };
+        const entry = { id: uid(), date: data.date, done: body, todo: "", unklarList, unklar, created: Date.now() };
         if (topicId) entry.topicId = topicId;
         mod.notes.push(entry);
         if (f.dataset.draft) { try { localStorage.removeItem(f.dataset.draft); } catch (_) {} }

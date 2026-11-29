@@ -759,8 +759,9 @@ function searchResultsHTML(q) {
   const noteRows = [];
   for (const [name, m] of Object.entries(state.modules)) {
     for (const n of m.notes || []) {
-      if (!hit(n.done) && !hit(n.todo)) continue;
-      const txt = hit(n.done) ? n.done : "Noch zu lernen: " + n.todo;
+      const un = noteUnklar(n).map((p) => p.text).join(" ");
+      if (!hit(n.done) && !hit(un)) continue;
+      const txt = hit(n.done) ? n.done : un;
       noteRows.push(row("qaopen", `data-k="note" data-id="${n.id}" data-m="${enc(name)}"`,
         `${hl(name)}${n.date ? ` <span class="muted" style="font-weight:400">${fmtD(parseIso(n.date))}</span>` : ""}`,
         hl(snip(txt)), true));

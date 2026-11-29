@@ -36,13 +36,17 @@ function lernScores() {
   return out.sort((a, b) => b.score - a.score);
 }
 
-// Freie Lücken von mindestens 45 Minuten zwischen den Vorlesungen von heute
+// Freie Lücken von mindestens 45 Minuten zwischen den Vorlesungen von heute.
+// Aufgaben mit Uhrzeit blockieren die Zeit genauso wie Termine.
 function freieLuecken() {
   const now = new Date();
+  const today = iso(now);
   const nowMin = now.getHours() * 60 + now.getMinutes();
-  const evs = state.events
-    .filter((e) => e.date === iso(now) && !e.cancelled && e.start != null && e.end != null)
-    .sort((a, b) => a.start - b.start);
+  const evs = [
+    ...state.events.filter((e) => e.date === today && !e.cancelled && e.start != null && e.end != null),
+    ...state.todos.filter((t) => t.date === today && !t.done && t.time)
+      .map((t) => ({ start: toMin(t.time), end: toMin(t.time) + (Number(t.duration) || DEFAULT_DURATION) })),
+  ].sort((a, b) => a.start - b.start);
   const out = [];
   for (let i = 0; i < evs.length - 1; i++) {
     const von = Math.max(evs[i].end, nowMin);
@@ -58,26 +62,33 @@ function wdhBasis(n) {
   if (letzte) return letzte;
   return n.created ? iso(new Date(n.created)) : n.date;
 }
+// Fällig ab der nächsten Stufe, nicht nur am exakten Tag: Wer an Tag 3 nicht in die App
+// schaut, bekommt die Notiz an Tag 4 nachgeholt statt sie zu verlieren.
 function wiederholungen() {
   const today = iso(new Date());
   const out = [];
   for (const [name, m] of Object.entries(state.modules)) {
     for (const n of m.notes) {
-      if (!n.done && !n.unklar) continue;
+      if (!n.done && !(n.unklar || "").trim() && !noteUnklar(n).length) continue;
       const base = wdhBasis(n);
       if (!base) continue;
+      const count = (n.wiederholt || []).length;
+      if (count >= WDH_TAGE.length) continue;
+      const stufe = WDH_TAGE[count];
       const tage = Math.round((parseIso(today) - parseIso(base)) / LC_TAG);
-      if (WDH_TAGE.includes(tage)) out.push({ name, m, n, tage });
+      if (tage >= stufe) out.push({ name, m, n, tage, stufe, ueber: tage - stufe });
     }
   }
-  return out;
+  return out.sort((a, b) => b.ueber - a.ueber);
 }
 
-// Offene Wissenslücken über alle Module
+// Offene Wissenslücken über alle Module – jede Zeile einzeln, nicht die ganze Notiz
 function unklarListe() {
   const out = [];
   for (const [name, m] of Object.entries(state.modules)) {
-    for (const n of m.notes) if ((n.unklar || "").trim() && !n.unklarErledigt) out.push({ name, m, n });
+    for (const n of m.notes) {
+      for (const p of noteUnklar(n)) if (!p.done && p.text.trim()) out.push({ name, m, n, p });
+    }
   }
   return out.sort((a, b) => (b.n.date || "").localeCompare(a.n.date || ""));
 }
@@ -94,10 +105,16 @@ function wdhMarkieren(name, id) {
   commit();
   showToast("✓ Als wiederholt markiert");
 }
-function unklarErledigen(name, id) {
+function unklarErledigen(name, id, pointId) {
   const n = state.modules[name] && state.modules[name].notes.find((x) => x.id === id);
   if (!n) return;
-  n.unklarErledigt = true;
+  const list = noteUnklar(n).map((p) => ({ ...p }));
+  const p = list.find((x) => x.id === pointId) || list.find((x) => !x.done);
+  if (!p) return;
+  p.done = true;
+  n.unklarList = list;
+  n.unklar = noteUnklarText(n);
+  delete n.unklarErledigt;
   commit();
   showToast("✓ Abgehakt");
 }
@@ -108,7 +125,7 @@ function lernPromptText(name) {
   const k = klausurOf(name);
   const erledigt = m.topics.filter((t) => topicComplete(m, t)).map((t) => t.title);
   const offen = m.topics.filter((t) => !topicComplete(m, t)).map((t) => t.title);
-  const unklar = m.notes.filter((n) => (n.unklar || "").trim() && !n.unklarErledigt).slice(-10).map((n) => n.unklar.trim());
+  const unklar = m.notes.flatMap((n) => noteUnklar(n).filter((p) => !p.done && p.text.trim()).map((p) => p.text.trim())).slice(-10);
   const datum = k ? `${fmtD(parseIso(k.date))} (in ${tageBis(k.date)} Tagen)` : "(Termin noch nicht eingetragen)";
   return `Ich bereite mich auf die Klausur in ${name} am ${datum} vor. Bereits erledigte Themen: ${lcListe(erledigt)}. Noch offene Themen: ${lcListe(offen)}. Meine letzten Notizen zu Unklarheiten & klausurrelevanten Punkten: ${lcListe(unklar)}. Bitte erkläre mir basierend auf meinen hochgeladenen Skripten zuerst meine offenen Unklarheiten verständlich und erstelle mir danach einen kompakten Lernplan für heute sowie 5 Prüfungsfragen zu den noch offenen Themen.`;
 }
@@ -180,7 +197,7 @@ function lerncoachHTML() {
 
   const wdhBlock = wdh.length
     ? wdh.map((x) => `<div class="listrow" style="flex-direction:column;align-items:flex-start;gap:6px">
-        <div><b>Zeit zur Auffrischung: ${esc(notizTitel(x.name, x.m, x.n))}</b> <span class="muted">(vor ${x.tage} Tagen)</span></div>
+        <div><b>Zeit zur Auffrischung: ${esc(notizTitel(x.name, x.m, x.n))}</b> <span class="muted">${x.ueber ? `überfällig seit ${x.ueber} ${x.ueber === 1 ? "Tag" : "Tagen"}` : "heute fällig"}</span></div>
         <div class="muted" style="font-size:13px">${esc((x.n.done || x.n.unklar || "").slice(0, 120))}</div>
         <button class="btn ghost btn-sm" data-act="wdhmark" data-m="${enc(x.name)}" data-id="${x.n.id}">Als wiederholt markieren</button>
       </div>`).join("")
@@ -188,11 +205,11 @@ function lerncoachHTML() {
 
   const unklarBlock = unklar.length
     ? unklar.slice(0, 12).map((x) => `<div class="listrow" style="align-items:center;gap:8px">
-        <div class="grow"><b>${esc(x.n.unklar.trim())}</b><div class="muted" style="font-size:12px">${esc(notizTitel(x.name, x.m, x.n))}</div></div>
+        <div class="grow"><b>${esc(x.p.text.trim())}</b><div class="muted" style="font-size:12px">${esc(notizTitel(x.name, x.m, x.n))}</div></div>
         <button class="btn ghost btn-sm" data-act="lcopen" data-m="${enc(x.name)}">Öffnen</button>
-        <button class="btn btn-sm" data-act="unklarok" data-m="${enc(x.name)}" data-id="${x.n.id}">Abhaken</button>
+        <button class="btn btn-sm" data-act="unklarok" data-m="${enc(x.name)}" data-id="${x.n.id}" data-p="${esc(x.p.id)}">Abhaken</button>
       </div>`).join("") + (unklar.length > 12 ? `<div class="muted">… und ${unklar.length - 12} weitere</div>` : "")
-    : `<div class="muted">Keine offenen Wissenslücken. Trag unter „Unklar / Klausurrelevant“ ein, was du vertiefen willst.</div>`;
+    : `<div class="muted">Keine offenen Wissenslücken. Trag im Notizfenster unter „Unklar“ ein, was du vertiefen willst.</div>`;
 
   return `<div class="card lerncoach">
     <h3 style="margin:0">Lerncoach</h3>
