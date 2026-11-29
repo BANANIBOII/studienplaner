@@ -1582,3 +1582,11 @@ mark { background: color-mix(in srgb, var(--accent) 32%, transparent); color: in
 .unklar-row .btn-sm { flex: none; padding: 4px 8px; }
 .note-split { margin: 10px 0 14px; }
 .note-split summary { cursor: pointer; opacity: .8; font-size: 13px; margin-bottom: 6px; }
+
+/* Lerncoach: Auffrischungsliste ein- und ausklappbar */
+.coach-fold { margin-top: 14px; }
+.coach-fold > summary { display: flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.coach-fold > summary::-webkit-details-marker { display: none; }
+.coach-fold > summary::after { content: "›"; font-size: 15px; line-height: 1; transform: rotate(90deg); transition: transform .15s; }
+.coach-fold[open] > summary::after { transform: rotate(-90deg); }
+.coach-fold > summary .fold-n { text-transform: none; letter-spacing: 0; font-weight: 600; }

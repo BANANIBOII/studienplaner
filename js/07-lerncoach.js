@@ -3,6 +3,11 @@
 
 const LC_TAG = 86400000;
 const WDH_TAGE = [3, 7, 21];
+// Aufgeklappt-Zustand der Auffrischungsliste, damit sie nach dem Neuaufbau offen bleibt
+let coachWdhOpen = false;
+document.addEventListener("toggle", (e) => {
+  if (e.target && e.target.id === "coachWdh") coachWdhOpen = e.target.open;
+}, true);
 
 // Nur http(s)-Links zulassen (kein javascript: o. ä.)
 function safeUrl(u) {
@@ -304,12 +309,17 @@ function lerncoachHTML() {
     : `<div class="muted">Heute keine Lücke von 45 Minuten mehr.</div>`;
 
   const wdhBlock = wdh.length
-    ? wdh.map((x) => `<div class="listrow" style="flex-direction:column;align-items:flex-start;gap:6px">
+    ? wdh.slice(0, 8).map((x) => `<div class="listrow" style="flex-direction:column;align-items:flex-start;gap:6px">
         <div><b>Zeit zur Auffrischung: ${esc(notizTitel(x.name, x.m, x.n))}</b> <span class="muted">${x.ueber ? `überfällig seit ${x.ueber} ${x.ueber === 1 ? "Tag" : "Tagen"}` : "heute fällig"}</span></div>
         <div class="muted" style="font-size:13px">${esc((x.n.done || x.n.unklar || "").slice(0, 120))}</div>
         <button class="btn ghost btn-sm" data-act="wdhmark" data-m="${enc(x.name)}" data-id="${x.n.id}">Als wiederholt markieren</button>
-      </div>`).join("")
+      </div>`).join("") + (wdh.length > 8 ? `<div class="muted">… und ${wdh.length - 8} weitere</div>` : "")
     : `<div class="muted">Heute steht nichts zur Auffrischung an.</div>`;
+
+  const wdhFold = `<details class="coach-fold" id="coachWdh" ${coachWdhOpen ? "open" : ""}>
+    <summary>Zur Auffrischung${wdh.length ? ` <span class="fold-n">${wdh.length}</span>` : ""}</summary>
+    ${wdhBlock}
+  </details>`;
 
   const unklarBlock = unklar.length
     ? unklar.slice(0, 12).map((x) => `<div class="listrow" style="align-items:center;gap:8px">
@@ -325,8 +335,7 @@ function lerncoachHTML() {
     ${fokusBlock}
     <div class="sec-title" style="margin-top:14px">Freie Lernzeit heute</div>
     ${lueckenBlock}
-    <div class="sec-title" style="margin-top:14px">Zur Auffrischung</div>
-    ${wdhBlock}
+    ${wdhFold}
     <div class="sec-title" style="margin-top:14px">Offene Wissenslücken</div>
     ${unklarBlock}
   </div>`;
