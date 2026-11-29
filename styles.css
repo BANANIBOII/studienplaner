@@ -80,7 +80,7 @@ body {
   font-size: 12px; padding: 4px 10px; border-radius: 999px;
   background: var(--accent-soft); color: var(--muted); white-space: nowrap;
 }
-main { padding: 14px; max-width: 1180px; margin: 0 auto; }
+main { padding: 14px; max-width: 1320px; margin: 0 auto; }
 
 /* ---------- Untere Navigation (Handy) ---------- */
 .tabbar {

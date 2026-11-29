@@ -1600,3 +1600,18 @@ mark { background: color-mix(in srgb, var(--accent) 32%, transparent); color: in
 .dash-fold[open] > summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .dash-fold[open] > .card { margin-top: -1px; border-top-left-radius: 0; border-top-right-radius: 0; }
 .dash-fold .fold-n { font-weight: 500; opacity: .7; }
+
+/* ===== Dashboard auf breiten Fenstern =====
+   Ab 1200 px zwei Spalten: Plan und Countdown links, Lerncoach und To-Dos rechts.
+   Darunter weiterhin volle Breite für Fristen und die Klappbereiche. */
+.dash-wide { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr); gap: 18px; align-items: start; }
+.dash-wide .card { margin-bottom: 18px; }
+.dash-folds { display: grid; gap: 12px; }
+@media (min-width: 1200px) {
+  .dash-folds { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+}
+
+/* Countdown-Titel dürfen in der breiten Ansicht umbrechen statt abgeschnitten zu werden */
+@media (min-width: 1200px) {
+  .cd-item b { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
+}

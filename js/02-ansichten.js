@@ -174,6 +174,16 @@ function dashFoldHTML(key, title, body) {
   </details>`;
 }
 
+// Beim Überschreiten der Breite für die zweispaltige Ansicht neu rendern
+let dashWideNow = window.innerWidth >= 1200;
+window.addEventListener("resize", () => {
+  const w = window.innerWidth >= 1200;
+  if (w !== dashWideNow) {
+    dashWideNow = w;
+    if (ui.tab === "dashboard") render();
+  }
+});
+
 function viewDashboard() {
   const now = new Date();
   const today = iso(now);
@@ -217,16 +227,21 @@ function viewDashboard() {
   const nowCard = nowLectureHTML(now);
   const coachCard = lerncoachHTML();
   const isPhone = window.innerWidth < 800;
+  const isWide = window.innerWidth >= 1200;
   // Mensa, Rückblick und Links sind einzeln aufklappbar statt hinter einem Sammelknopf
-  const moreHTML = `<div class="sec-title" style="margin-top:22px">Mehr</div>
+  const moreHTML = `<div class="sec-title" style="margin-top:22px">Mehr</div><div class="dash-folds">
     ${dashFoldHTML("mensa", "Mensa", mensaCard)}
     ${dashFoldHTML("rueck", "Diese Woche", rueckCard)}
-    ${(state.cards || []).length ? dashFoldHTML("links", `Links <span class="fold-n">${state.cards.length}</span>`, linksCard) : ""}`;
-  // Am Handy steht der Lerncoach unter Plan und To-Dos, am PC oben als Tagesfokus.
+    ${(state.cards || []).length ? dashFoldHTML("links", `Links <span class="fold-n">${state.cards.length}</span>`, linksCard) : ""}
+  </div>`;
   const coachItem = { id: "coach", w: 12, h: 10, html: coachCard };
   const coachTop = !isPhone && coachCard ? `<div style="margin-bottom:18px">${coachCard}</div>` : "";
   const coachBottom = isPhone && coachCard ? `<div style="margin-top:18px">${coachCard}</div>` : "";
-  const flow = `${nowCard ? `<div style="margin-bottom:18px">${nowCard}</div>` : ""}${coachTop}<div class="dash-main">${planCard}<div class="dash-side">${todoCard}${countCard}</div></div><div style="margin-top:18px">${nextCard}</div>${coachBottom}${moreHTML}`;
+  // Breite Fenster bekommen zwei Spalten: links Plan und Countdown, rechts Lerncoach und To-Dos.
+  // Schmalere Fenster behalten die gewohnte Reihenfolge (Plan, To-Dos, Countdown, dann Lerncoach).
+  const flow = isWide
+    ? `${nowCard ? `<div style="margin-bottom:18px">${nowCard}</div>` : ""}<div class="dash-wide"><div class="dash-col-main">${planCard}${countCard}</div><div class="dash-col-side">${coachCard}${todoCard}</div></div><div style="margin-top:18px">${nextCard}</div>${moreHTML}`
+    : `${nowCard ? `<div style="margin-bottom:18px">${nowCard}</div>` : ""}${coachTop}<div class="dash-main">${planCard}<div class="dash-side">${todoCard}${countCard}</div></div><div style="margin-top:18px">${nextCard}</div>${coachBottom}${moreHTML}`;
   const items = [
     ...(isPhone ? [] : [coachItem]),
     { id: "now", w: 12, h: 4, html: nowCard },
