@@ -172,7 +172,7 @@ function standSection() {
       <button class="btn ghost" data-act="standrestore" data-t="${s.t}">Wiederherstellen</button>
     </div>`).join("");
   return `<div class="card"><h3>Letzte lokale Stände</h3>
-    <p class="muted" style="margin-top:0">Automatische Sicherheitskopien auf diesem Gerät, bevor die Cloud etwas ersetzt. Die letzten ${STAND_MAX} bleiben erhalten.</p>
+    <p class="muted" style="margin-top:0">Automatische Sicherheitskopien auf diesem Gerät, bevor die Cloud etwas ersetzt. Die letzten ${STAND_MAX} bleiben erhalten, solange der Gerätespeicher reicht; bei Platzmangel fallen die ältesten zuerst weg.</p>
     ${rows || `<div class="muted">Noch keine Sicherung angelegt.</div>`}
   </div>`;
 }

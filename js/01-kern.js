@@ -636,21 +636,59 @@ const saveLocal = () => localStorage.setItem(LS_KEY, JSON.stringify(state));
 // So lässt sich ein versehentlich überschriebener Stand auch ohne Netz wiederherstellen.
 const STAND_LS = "studienplaner-stands-v1";
 const STAND_MAX = 5;
+// Alle Sicherungen zusammen dürfen den Gerätespeicher nicht füllen. Jeder Stand ist ohne
+// Undo-Verlauf nur noch wenige KB groß, alte große Stände werden beim nächsten Speichern ersetzt.
+const STAND_BUDGET = 2500000;
 function readStands() {
   try { const a = JSON.parse(localStorage.getItem(STAND_LS) || "[]"); return Array.isArray(a) ? a : []; } catch (_) { return []; }
 }
+// Sicherung ohne Rückgängig-Verlauf: der Verlauf gehört nicht in die Sicherung und war
+// der Grund, warum fünf Stände den Speicher sprengten. Beim Zurückholen startet er neu.
+function standData() {
+  return JSON.stringify({ ...state, history: [], future: [] });
+}
+// Wie viel Platz alle Sicherungen zusammen bekommen dürfen: genug für die letzten 5 Stände,
+// aber nie mehr als ein paar MB. So fliegen alte, unnötig große Stände von selbst raus.
+function standBudget(dataLen) {
+  return Math.max(400000, Math.min(STAND_BUDGET, dataLen * 16));
+}
+// Älteste Stände wegwerfen, bis alles zusammen ins Budget passt
+function fitStands(list) {
+  const out = list.slice(-STAND_MAX);
+  const budget = standBudget(out[out.length - 1].data.length);
+  while (out.length > 1 && JSON.stringify(out).length > budget) out.shift();
+  return out;
+}
+// Dieselbe Meldung nicht bei jedem Speichern wiederholen
+let standWarnAt = 0;
+function standWarn(msg, err) {
+  console.error("Stand sichern", err || msg);
+  if (typeof showToast !== "function") return;
+  if (Date.now() - standWarnAt < 10 * 60000) return;
+  standWarnAt = Date.now();
+  showToast(msg, 8000);
+}
 function storeStand(reason, force) {
+  let data;
+  try { data = standData(); } catch (err) { standWarn("Lokale Sicherung fehlgeschlagen", err); return; }
   try {
     const stands = readStands();
-    const data = JSON.stringify(state);
     const last = stands[stands.length - 1];
-    if (last && last.data === data) return;
-    if (!force && last && Date.now() - last.t < 5 * 60000) return;
-    const next = [...stands, { t: Date.now(), reason: reason || "Änderung", data }].slice(-STAND_MAX);
-    localStorage.setItem(STAND_LS, JSON.stringify(next));
+    const same = !!last && last.data === data;
+    const skip = same && !force && Date.now() - last.t < 5 * 60000;
+    const next = same ? stands : [...stands, { t: Date.now(), reason: reason || "Änderung", data }];
+    // Auch ohne neuen Stand aufräumen: alte, übergroße Sicherungen sollen verschwinden
+    const fitted = fitStands(next);
+    if (skip && fitted.length === stands.length) return;
+    localStorage.setItem(STAND_LS, JSON.stringify(fitted));
   } catch (err) {
-    console.error("Stand sichern", err);   // zum Beispiel voller Speicher: nicht still verschlucken
-    if (typeof showToast === "function") showToast("Lokale Sicherung fehlgeschlagen: " + (err && err.message ? err.message : "Speicher voll"), 8000);
+    // Platznot: zuerst die alten Stände opfern und nur den neuesten behalten
+    try {
+      localStorage.setItem(STAND_LS, JSON.stringify([{ t: Date.now(), reason: reason || "Änderung", data }]));
+      standWarn("Speicher war voll – ältere Sicherungen wurden entfernt");
+    } catch (err2) {
+      standWarn("Lokale Sicherung fehlgeschlagen: Speicher voll", err2);
+    }
   }
 }
 storeStand("Start", true);
