@@ -1737,7 +1737,6 @@ button.btn, .btn.btn-sm, body.look-m3 .btn { border-radius: 999px; }
 }
 .dl-slide .dl-num { font-size: 52px; }
 .dl-ctrl { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 6px; }
-.dl-count { font-size: 12px; min-width: 46px; text-align: center; font-variant-numeric: tabular-nums; }
 .dl-nav { min-height: 32px; padding: 0 10px; line-height: 1; }
 @media (max-width: 799px) {
   .dl-slide { flex-basis: calc(100% - 48px); }

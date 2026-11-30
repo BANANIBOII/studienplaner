@@ -475,38 +475,8 @@ function nextDeadlineCard() {
     </button>`;
   }).join("");
   return `<div class="dl-wrap"><div class="dl-strip" id="dlStrip">${slides}</div>${items.length > 1
-    ? `<div class="dl-ctrl"><button class="btn ghost dl-nav" data-act="dlgo" data-v="-1" aria-label="Vorherige Frist">‹</button><span class="muted dl-count"></span><button class="btn ghost dl-nav" data-act="dlgo" data-v="1" aria-label="Nächste Frist">›</button></div>`
+    ? `<div class="dl-ctrl"><button class="btn ghost dl-nav" data-act="dlgo" data-v="-1" aria-label="Vorherige Frist">‹</button><button class="btn ghost dl-nav" data-act="dlgo" data-v="1" aria-label="Nächste Frist">›</button></div>`
     : ""}</div>`;
-}
-// Schrittweite zwischen zwei Fristkarten (Kartenbreite plus Abstand)
-function dlStep(s) {
-  return s.children.length > 1 ? s.children[1].offsetLeft - s.children[0].offsetLeft : s.clientWidth || 1;
-}
-function dlCount(s) {
-  const n = s.children.length;
-  if (!n) return;
-  const i = Math.min(n, Math.max(1, Math.round(s.scrollLeft / dlStep(s)) + 1));
-  const c = s.parentElement && s.parentElement.querySelector(".dl-count");
-  if (c) c.textContent = `${i} / ${n}`;
-}
-// Nach jedem Neuaufbau am frischen Element lauschen (Scroll-Ereignisse von Elementen erreichen kein Dokument-Listener)
-function hookDeadlineStrip() {
-  const s = document.getElementById("dlStrip");
-  if (!s || s._dlHooked) return;
-  s._dlHooked = true;
-  // Position über Neuaufbauten hinweg halten (z. B. nach dem Abhaken einer Aufgabe)
-  if (ui.dlScroll) s.scrollLeft = ui.dlScroll;
-  const sync = () => {
-    ui.dlScroll = s.scrollLeft;
-    dlCount(s);
-  };
-  ["scroll", "scrollend", "touchend", "pointerup", "wheel", "keyup"].forEach((ev) => s.addEventListener(ev, sync, { passive: true }));
-  // Manche Browser liefern für Elemente keine Scroll-Ereignisse: leichtes Nachfassen, solange die Leiste steht
-  const tick = setInterval(() => {
-    if (!s.isConnected) clearInterval(tick);
-    else sync();
-  }, 500);
-  dlCount(s);
 }
 function rueckRange(v) {
   const now = new Date();

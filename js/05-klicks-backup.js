@@ -681,12 +681,15 @@ document.addEventListener("click", async (e) => {
     case "dlgo": {
       const s = document.getElementById("dlStrip");
       if (s) {
-        const target = s.scrollLeft + (Number(el.dataset.v) || 1) * dlStep(s);
+        const step = s.children.length > 1
+          ? Math.max(1, s.children[1].offsetLeft - s.children[0].offsetLeft)
+          : Math.max(1, s.clientWidth);
+        const max = Math.max(0, s.scrollWidth - s.clientWidth);
+        const target = Math.max(0, Math.min(max, s.scrollLeft + (Number(el.dataset.v) || 1) * step));
         s.scrollTo({ left: target, behavior: "smooth" });
         // Im Hintergrund-Tab kann der Browser das weiche Scrollen auslassen: dann direkt springen
         setTimeout(() => {
           if (Math.abs(s.scrollLeft - target) > 4) s.scrollLeft = target;
-          dlCount(s);
         }, 450);
       }
       break;
