@@ -263,6 +263,7 @@ function viewDashboard() {
   </div>`;
 
   // Karten: Stundenplan heute, To-Dos, Countdown, Links. Ohne Layout-Bearbeitung wie bisher.
+  const isPhone = window.innerWidth < 800;
   const planCard = `<div class="card">
       <div class="row" style="justify-content:space-between"><h3 style="margin:0">${iso(dashDay(now)) === iso(now) ? "Heute im Stundenplan" : "Stundenplan"}</h3>
         <button class="btn ghost menu-btn" data-act="dashmenu" title="Einstellungen">${ICON.more}</button></div>
@@ -281,13 +282,15 @@ function viewDashboard() {
       </div>`;
   const countCard = countdownBlock();
   const linksCard = linksFlow();
-  const mensaCard = mensaCardHTML();
+  // Im freien Layout sind Mensa und Rückblick eigene Kacheln mit eigenem Titel; in der Klappe reicht die Zusammenfassung.
+  const savedDash = !!(state.settings.layouts && state.settings.layouts.dash && Object.keys(state.settings.layouts.dash).length);
+  const freeDash = !isPhone && (ui.layEdit || savedDash);
+  const mensaCard = mensaCardHTML(!freeDash);
   const nextCard = nextDeadlineCard();
-  const rueckCard = rueckblickCard();
+  const rueckCard = rueckblickCard(!freeDash);
   const nowCard = nowLectureHTML(now);
   const coachCard = lerncoachHTML();
   const cockpitCard = cockpitHTML();
-  const isPhone = window.innerWidth < 800;
   const isWide = window.innerWidth >= 1200;
   // Mensa, Rückblick und Links sind einzeln aufklappbar statt hinter einem Sammelknopf
   const moreHTML = `<div class="sec-title" style="margin-top:22px">Mehr</div><div class="dash-folds">

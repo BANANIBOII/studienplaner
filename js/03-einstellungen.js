@@ -511,12 +511,15 @@ function rueckData(v) {
   const termine = state.events.filter((e) => inR(e.date)).sort((a, b) => b.date.localeCompare(a.date) || b.start - a.start);
   return { r, done, notes, termine };
 }
-function rueckblickCard() {
+function rueckblickCard(compact) {
   const d = rueckData("woche");
   const rows = d.done.slice(0, 4).map((t) =>
     `<div class="listrow" data-act="tedit" data-id="${t.id}" style="cursor:pointer"><span class="pdot" style="background:${catColor(t.type)}"></span><div class="grow"><b>${esc(t.title)}</b></div></div>`).join("");
+  // In der Klappe steht „Diese Woche“ schon in der Zusammenfassung; als freie Kachel braucht sie den Titel.
+  const showTitle = !compact;
   return `<div class="card">
-    <div class="row" style="justify-content:space-between"><h3 style="margin:0">Diese Woche</h3>
+    <div class="row" style="justify-content:${showTitle ? "space-between" : "flex-end"}">
+      ${showTitle ? `<h3 style="margin:0">Diese Woche</h3>` : ""}
       <button class="btn ghost" data-act="rueckblick">Ganzer Rückblick</button></div>
     <div class="muted" style="margin:6px 0 10px">${d.done.length} erledigt · ${d.notes.length} Protokoll-Einträge · ${d.termine.length} Termine</div>
     ${rows || `<div class="muted">Diese Woche noch nichts erledigt.</div>`}
@@ -582,7 +585,7 @@ function mensaGo(dir) {
   pagerBusy = true;
   const d = iso(addDays(parseIso(mensaTarget()), dir));
   const title = document.querySelector(".mensa-title");
-  if (title) title.innerHTML = mensaTitleHTML(d);
+  if (title) title.innerHTML = mensaTitleHTML(d, !!title.closest(".dash-fold"));
   const pages = document.querySelector(".mensa-pages");
   const after = () => { pagerBusy = false; ui.mensaDay = d; render(); };
   if (!pages) return after();
@@ -616,11 +619,15 @@ function mensaTodayLabel() {
   if (today >= w.mon && today <= w.fri) return "Heute";
   return WEEKDAYS_LONG[(parseIso(w.mon).getDay() + 6) % 7];
 }
-function mensaTitleHTML(day) {
+function mensaTitleHTML(day, compact) {
   const today = iso(new Date());
   const wochentag = parseIso(day).toLocaleDateString("de-DE", { weekday: "long" });
+  const dateLine = `<div class="muted" style="font-size:12px;margin-top:2px">${fmtD(parseIso(day))}</div>`;
+  // In der Dashboard-Klappe steht „Mensa“ schon in der Zusammenfassung. Dort bleibt nur das Datum;
+  // der Sprungknopf daneben nennt bereits „Heute“ bzw. den nächsten Wochentag.
+  if (compact) return dateLine;
   const title = day === today ? "Mensa heute" : `Mensa · ${wochentag}`;
-  return `<h3 style="margin:0">${title}</h3><div class="muted" style="font-size:12px;margin-top:2px">${fmtD(parseIso(day))}</div>`;
+  return `<h3 style="margin:0">${title}</h3>${dateLine}`;
 }
 // Inhalt eines Tages: Gerichte oder Hinweis. Tage außerhalb der Woche bleiben leer.
 function mensaBodyHTML(day, center) {
@@ -650,7 +657,7 @@ function mensaBodyHTML(day, center) {
   }
   return notice + body;
 }
-function mensaCardHTML() {
+function mensaCardHTML(compact) {
   const target = mensaTarget();
   const w = mensaWeek();
   // Drei Tage (davor, heute, danach) sind schon gebaut; nur der mittlere ist sichtbar hoch
@@ -661,7 +668,7 @@ function mensaCardHTML() {
   mensaPrefetchNeighbors(target);
   return `<div class="card mensa-card" id="focus-mensa">
     <div class="mensa-head">
-      <div class="mensa-title">${mensaTitleHTML(target)}</div>
+      <div class="mensa-title">${mensaTitleHTML(target, compact)}</div>
       <div class="mensa-nav">
         <button class="btn ghost mensa-step" data-act="mensanav" data-v="-1" title="Tag zurück" aria-label="Tag zurück" ${target <= w.mon ? "disabled style=\"opacity:.35\"" : ""}>‹</button>
         <button class="btn ghost" data-act="mensanav" data-v="0" title="Zum nächsten Tag mit Speiseplan">${mensaTodayLabel()}</button>
