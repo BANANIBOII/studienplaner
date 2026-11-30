@@ -1700,27 +1700,6 @@ mark { background: color-mix(in srgb, var(--accent) 32%, transparent); color: in
   .scenario-grid > div:last-child { grid-column: 1 / -1; }
 }
 
-/* ---------- Countdown: eine Karte pro Frist, wischbar ---------- */
-.cd-head { justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
-.cd-ctrl { gap: 4px; align-items: center; flex: none; }
-.cd-count { font-size: 12px; min-width: 46px; text-align: center; font-variant-numeric: tabular-nums; }
-.cd-nav { min-height: 32px; padding: 0 10px; line-height: 1; }
-.cd-strip { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-.cd-strip::-webkit-scrollbar { display: none; }
-.cd-slide {
-  flex: 0 0 100%; min-width: 0; scroll-snap-align: start;
-  display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 10px;
-  text-align: left; font: inherit; color: inherit; cursor: pointer;
-  padding: 10px 12px; border-radius: 14px;
-  border: 1px solid color-mix(in srgb, var(--c) 35%, var(--line));
-  background: color-mix(in srgb, var(--c) 10%, transparent);
-}
-.cd-num { font-size: 32px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
-.cd-unit { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
-.cd-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.cd-info b, .cd-info > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cd-kind { font-size: 12px; }
-
 /* ---------- Klappen: Höhe weich statt Sprung ---------- */
 :root { interpolate-size: allow-keywords; }
 .dash-fold::details-content, .coach-fold::details-content {
@@ -1744,3 +1723,23 @@ mark { background: color-mix(in srgb, var(--accent) 32%, transparent); color: in
 
 /* Buttons haben überall dieselbe Form – auch dort, wo ein Design-Preset Pillen vorsah */
 button.btn, .btn.btn-sm, body.look-m3 .btn { border-radius: 999px; }
+
+/* ---------- Nächste Frist: weitere Fristen liegen seitlich daneben ---------- */
+.dl-wrap { margin-bottom: 18px; }
+.dl-strip {
+  display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px;
+}
+.dl-strip::-webkit-scrollbar { display: none; }
+.dl-slide {
+  flex: 0 0 calc(100% - 34px); min-width: 0; scroll-snap-align: start;
+  margin: 0; text-align: left; font: inherit; color: inherit; cursor: pointer;
+}
+.dl-slide .dl-num { font-size: 52px; }
+.dl-ctrl { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 6px; }
+.dl-count { font-size: 12px; min-width: 46px; text-align: center; font-variant-numeric: tabular-nums; }
+.dl-nav { min-height: 32px; padding: 0 10px; line-height: 1; }
+@media (max-width: 799px) {
+  .dl-slide { flex-basis: calc(100% - 26px); }
+  .dl-slide .dl-num { font-size: 30px; }
+}

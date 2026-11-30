@@ -1234,7 +1234,7 @@ function renderNow() {
     if (newWeek) newWeek.scrollTop = keepScroll;
   }
   appEl.dataset.shownTab = ui.tab;
-  hookCdStrip();
+  hookDeadlineStrip();
   kiFabSync();
   document.documentElement.classList.toggle("plan-tab", ui.tab === "stundenplan");
   // Kopfzeile: zeigt den Titel der Seite (oder des geöffneten Bereichs)

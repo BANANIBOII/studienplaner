@@ -678,16 +678,15 @@ document.addEventListener("click", async (e) => {
       render();
       break;
     }
-    case "cdgo": {
-      const s = document.getElementById("cdStrip");
+    case "dlgo": {
+      const s = document.getElementById("dlStrip");
       if (s) {
-        const step = Math.max(1, s.clientWidth);
-        const target = s.scrollLeft + (Number(el.dataset.v) || 1) * step;
+        const target = s.scrollLeft + (Number(el.dataset.v) || 1) * dlStep(s);
         s.scrollTo({ left: target, behavior: "smooth" });
         // Im Hintergrund-Tab kann der Browser das weiche Scrollen auslassen: dann direkt springen
         setTimeout(() => {
           if (Math.abs(s.scrollLeft - target) > 4) s.scrollLeft = target;
-          cdCount(s);
+          dlCount(s);
         }, 450);
       }
       break;

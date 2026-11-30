@@ -457,21 +457,51 @@ function openModal(html) {
 }
 // ---------- Nächste Frist (Countdown, groß) und Rückblick ----------
 const TAB_NAMES = { dashboard: "Dashboard", stundenplan: "Stundenplan", kalender: "Kalender & To-Dos", protokolle: "Vorlesungs-Protokolle", einstellungen: "Einstellungen" };
-function nextDeadlineCard() {
+// Alle kommenden Fristen, die nächste zuerst
+function deadlineItems() {
   const today = iso(new Date());
-  const next = state.todos
-    .filter((t) => ["klausur", "abgabe"].includes(t.type) && !t.done && t.date && t.date >= today)
-    .sort((a, b) => a.date.localeCompare(b.date))[0];
-  if (!next) return `<div class="card muted">Keine Klausur oder Abgabe in Sicht.</div>`;
-  const days = Math.round((parseIso(next.date) - parseIso(today)) / 86400000);
-  const big = days === 0 ? "Heute" : days === 1 ? "Morgen" : String(days);
-  const unit = days > 1 ? "Tage" : "";
-  const col = catColor(next.type);
-  return `<div class="card deadline" data-act="todoopen" data-id="${next.id}" style="border-left:6px solid ${col};cursor:pointer">
-    <div class="dl-num" style="color:${col}">${big}</div>
-    <div class="dl-unit muted">${unit}</div>
-    <div class="dl-info"><span class="muted">${CAT_LABEL[next.type] || "Frist"}</span><b>${esc(next.title)}</b><span class="muted">${fmtD(parseIso(next.date))}${next.time ? " · " + esc(next.time) : ""}</span></div>
-  </div>`;
+  return state.todos
+    .filter((t) => !t.done && t.date && t.date >= today)
+    .sort((a, b) => a.date.localeCompare(b.date) || String(a.time || "99:99").localeCompare(String(b.time || "99:99")));
+}
+// „Nächste Frist“: dieselbe Karte wie bisher, weitere Fristen liegen seitlich daneben
+function nextDeadlineCard() {
+  const items = deadlineItems();
+  if (!items.length) return `<div class="card muted">Keine Fristen in Sicht.</div>`;
+  const today = iso(new Date());
+  const slides = items.map((t) => {
+    const days = Math.round((parseIso(t.date) - parseIso(today)) / 86400000);
+    const big = days === 0 ? "Heute" : days === 1 ? "Morgen" : String(days);
+    const col = catColor(t.type);
+    return `<button class="card deadline dl-slide" data-act="todoopen" data-id="${t.id}" style="border-left:6px solid ${col}">
+      <span class="dl-num" style="color:${col}">${big}</span>
+      <span class="dl-unit muted">${days > 1 ? "Tage" : ""}</span>
+      <span class="dl-info"><span class="muted">${CAT_LABEL[t.type] || "Frist"}</span><b>${esc(t.title)}</b><span class="muted">${fmtD(parseIso(t.date))}${t.time ? " · " + esc(t.time) : ""}</span></span>
+    </button>`;
+  }).join("");
+  return `<div class="dl-wrap"><div class="dl-strip" id="dlStrip">${slides}</div>${items.length > 1
+    ? `<div class="dl-ctrl"><button class="btn ghost dl-nav" data-act="dlgo" data-v="-1" aria-label="Vorherige Frist">‹</button><span class="muted dl-count">1 / ${items.length}</span><button class="btn ghost dl-nav" data-act="dlgo" data-v="1" aria-label="Nächste Frist">›</button></div>`
+    : ""}</div>`;
+}
+// Schrittweite zwischen zwei Fristkarten (Kartenbreite plus Abstand)
+function dlStep(s) {
+  return s.children.length > 1 ? s.children[1].offsetLeft - s.children[0].offsetLeft : s.clientWidth || 1;
+}
+function dlCount(s) {
+  const n = s.children.length;
+  if (!n) return;
+  const i = Math.min(n, Math.max(1, Math.round(s.scrollLeft / dlStep(s)) + 1));
+  const c = s.parentElement && s.parentElement.querySelector(".dl-count");
+  if (c) c.textContent = `${i} / ${n}`;
+}
+// Nach jedem Neuaufbau am frischen Element lauschen (Scroll-Ereignisse von Elementen erreichen kein Dokument-Listener)
+function hookDeadlineStrip() {
+  const s = document.getElementById("dlStrip");
+  if (!s || s._dlHooked) return;
+  s._dlHooked = true;
+  const later = () => setTimeout(() => dlCount(s), 260);
+  ["scrollend", "touchend", "pointerup", "wheel", "keyup"].forEach((ev) => s.addEventListener(ev, later, { passive: true }));
+  dlCount(s);
 }
 function rueckRange(v) {
   const now = new Date();

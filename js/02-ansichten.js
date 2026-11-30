@@ -385,55 +385,21 @@ function notePanelHTML(name, date) {
   </div>`;
 }
 
-// Alle kommenden Fristen (Klausuren, Abgaben, datierte To-Dos) nach Datum, die nächste zuerst
-function cdItems() {
-  const today = iso(new Date());
-  return state.todos
-    .filter((t) => !t.done && t.date && t.date >= today)
-    .map((t) => ({ ...t, d: Math.round((parseIso(t.date) - parseIso(today)) / 86400000) }))
-    .sort((a, b) => a.date.localeCompare(b.date) || String(a.time || "99:99").localeCompare(String(b.time || "99:99")));
-}
-// Countdown: eine Karte pro Frist, von links nach rechts wischbar (die nächste zuerst)
+// Countdown: je Kategorie die nächsten drei, nach kürzester Frist sortiert
 function countdownBlock() {
-  const items = cdItems();
-  if (!items.length) return `<div class="card"><h3 style="margin:0 0 6px">Countdown</h3><div class="muted">Keine Fristen in Sicht.</div></div>`;
-  const head = `<div class="row cd-head">
-      <h3 style="margin:0">Countdown</h3>
-      ${items.length > 1 ? `<div class="row cd-ctrl">
-        <button class="btn ghost cd-nav" data-act="cdgo" data-v="-1" aria-label="Vorherige Frist">‹</button>
-        <span class="cd-count muted">1 / ${items.length}</span>
-        <button class="btn ghost cd-nav" data-act="cdgo" data-v="1" aria-label="Nächste Frist">›</button>
-      </div>` : ""}
-    </div>`;
-  const slides = items.map((t) => {
-    const col = catColor(t.type);
-    return `<button class="cd-slide" data-lp="${t.id}" data-act="todoopen" data-id="${t.id}" style="--c:${col}">
-      <span class="cd-num" style="color:${col}">${t.d === 0 ? "Heute" : t.d === 1 ? "Morgen" : t.d}</span>
-      <span class="cd-unit muted">${t.d > 1 ? "Tage" : ""}</span>
-      <span class="cd-info"><span class="muted cd-kind">${CAT_LABEL[t.type] || "To-Do"}${t.module ? " · " + esc(t.module) : ""}</span>
-        <b>${esc(t.title)}</b>
-        <span class="muted">${fmtD(parseIso(t.date))}${t.time ? " · " + esc(t.time) : ""}</span></span>
-    </button>`;
-  }).join("");
-  return `<div class="card">${head}<div class="cd-strip" id="cdStrip">${slides}</div></div>`;
-}
-// Zähler der aktuell sichtbaren Frist aktualisieren
-function cdCount(s) {
-  const n = s.children.length;
-  if (!n) return;
-  const i = Math.min(n, Math.max(1, Math.round(s.scrollLeft / (s.clientWidth || 1)) + 1));
-  const c = s.parentElement && s.parentElement.querySelector(".cd-count");
-  if (c) c.textContent = `${i} / ${n}`;
-}
-// Nach jedem Neuaufbau am frischen Element lauschen (Scroll-Ereignisse von Elementen erreichen kein Dokument-Listener)
-function hookCdStrip() {
-  const s = document.getElementById("cdStrip");
-  if (!s || s._cdHooked) return;
-  s._cdHooked = true;
-  const later = () => setTimeout(() => cdCount(s), 260);
-  // Nach dem Wischen/Tippen zählt die Karte neu; scrollend gibt es nicht überall
-  ["scrollend", "touchend", "pointerup", "wheel", "keyup"].forEach((ev) => s.addEventListener(ev, later, { passive: true }));
-  cdCount(s);
+  const today = iso(new Date());
+  const groups = [["todo", "To-Dos"], ["abgabe", "Abgaben"], ["klausur", "Klausuren"]];
+  const sortFn = (a, b) => (a.date || "9999").localeCompare(b.date || "9999");
+  // Drei Spalten nebeneinander (je Art die nächsten drei). Tippen öffnet den Eintrag, Gedrückthalten wie überall.
+  return `<div class="card"><h3>Countdown</h3><div class="cd-grid">${groups.map(([type, label]) => {
+    const items = state.todos
+      .filter((t) => t.type === type && !t.done && (!t.date || t.date >= today))
+      .sort(sortFn).slice(0, 3);
+    return `<div class="cd-col" style="--c:${catColor(type)}"><div class="cd-label">${label}</div>${items.length
+      ? items.map((t) => `<button class="cd-item" data-lp="${t.id}" data-act="todoopen" data-id="${t.id}">
+          <b>${esc(t.title)}</b><span style="color:${dueColor(t.date, type)}">${t.date ? countdownText(t.date) : "Termin folgt"}</span></button>`).join("")
+      : `<div class="muted cd-none">Keine</div>`}</div>`;
+  }).join("")}</div></div>`;
 }
 
 // Vibration nur, wenn sie in den Benachrichtigungs-Einstellungen dieses Geräts nicht aus ist
