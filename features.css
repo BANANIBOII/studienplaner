@@ -406,6 +406,22 @@ body.check-right .np-entry > .btn { order: 3; }
 .mensa-row { display: grid; grid-template-columns: 104px 1fr auto; gap: 10px; align-items: baseline; padding: 9px 0; border-top: 1px solid var(--line); }
 .mensa-row:first-child { border-top: 0; }
 .mensa-price { white-space: nowrap; font-weight: 600; }
+/* Schmale Mensa-Karten (Handy und die dreispaltige Desktop-Ansicht) bekommen dieselbe kompakte Zeile. */
+@container (max-width: 480px) {
+  .mensa-row { grid-template-columns: 74px minmax(0, 1fr) auto; gap: 8px; padding: 7px 0; font-size: 13px; }
+  .mensa-row > span:nth-child(2) { overflow-wrap: anywhere; }
+  .mensa-row .muted { font-size: 12px; }
+}
+.mensa-card { display: flex; flex-direction: column; overflow: hidden; container-type: inline-size; }
+.mensa-head { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.mensa-title { min-width: 0; flex: 1 1 120px; }
+.mensa-nav { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.mensa-nav .btn { min-height: 36px; padding: 0 10px; font-size: 14px; line-height: 1; }
+.mensa-nav .mensa-icon { width: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+/* Kopf bleibt stehen, nur die Gerichte des sichtbaren Tages scrollen. */
+.mensa-track { display: flex; flex: 1 1 auto; min-height: 0; margin-top: 10px; }
+.mensa-track > .mensa-pages { flex: 0 0 300%; min-height: 0; }
+.mensa-track .mensa-page.is-center { align-self: stretch; max-height: none; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .lay-edit .lcard [data-act="cardnew"], .lay-edit .lcard [data-act="cardedit"], .lay-edit .lcard [data-act="mensareload"], .lay-edit .lcard .lay-keep { pointer-events: auto; }
 
 /* Scrollbalken überall gleich schlank und passend zum Design */
@@ -849,6 +865,17 @@ html.no-scrollbars::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .setrow b { font-weight: 650; }
 .setd { display: block; font-size: 13px; line-height: 1.35; margin-top: 2px; }
 .setchev { font-size: 22px; opacity: .45; flex: none; }
+/* Ein Kopf für alle Einstellungs-Unterseiten: gleiches Symbol wie in der Liste, ein Titel */
+.set-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.set-head .set-title { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 20px; font-weight: 700; min-width: 0; }
+.set-head .setic { width: 36px; height: 36px; border-radius: 11px; }
+.set-title-main { margin: 0 0 10px; }
+.set-back { min-height: 38px; padding: 0 13px; }
+/* Wo die obere Leiste sichtbar ist (body.topbar-on aus JS), steht der Titel schon dort. */
+body.topbar-on .set-head .set-title,
+body.topbar-on .set-title-main,
+body.topbar-on .mod-title-main { display: none; }
+body.topbar-on .set-head { margin-bottom: 10px; }
 
 /* Zahl am Reiter (offene Aufgaben bis Sonntag) */
 .tabbar button { position: relative; }
@@ -1756,10 +1783,13 @@ button.btn, .btn.btn-sm, body.look-m3 .btn { border-radius: 999px; }
   .dl-slide .dl-num { font-size: 30px; }
 }
 
-/* ---------- Mensa am Handy: Karte bleibt im Bild, Gerichte scrollen innen ---------- */
+/* ---------- Mensa am Handy: Kopf fest, Gerichte scrollen innen ---------- */
 @media (max-width: 799px) {
-  .mensa-page.is-center { max-height: 46vh; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
-  .mensa-row { grid-template-columns: 74px minmax(0, 1fr) auto; gap: 8px; padding: 7px 0; font-size: 13px; }
-  .mensa-row > span:nth-child(2) { overflow-wrap: anywhere; }
-  .mensa-row .muted { font-size: 12px; }
+  .mensa-head { gap: 6px; }
+  .mensa-title h3 { font-size: 15px; }
+  .mensa-nav { gap: 4px; }
+  .mensa-nav .btn { min-height: 40px; padding: 0 8px; font-size: 13px; }
+  .mensa-nav .mensa-step { min-width: 40px; padding: 0; }
+  .mensa-nav .mensa-icon { width: 40px; }
+  .mensa-nav .btn svg { width: 16px; height: 16px; }
 }

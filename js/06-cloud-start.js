@@ -501,6 +501,8 @@ window.addEventListener("popstate", (e) => {
   const start = state.settings.startTab || "dashboard";
   const x = st.sp === "nav" && st.nav ? st.nav : { tab: start, modOpen: null, topicOpen: null };
   const sameTab = x.tab === ui.tab;
+  const wasSetPage = ui.setPage || null;
+  const wasNfOnly = ui.nfOnly || null;
   const viewChanged = (x.view || "week") !== (ui.view || "week");
   ui.tab = x.tab;
   ui.modOpen = x.modOpen;
@@ -516,6 +518,10 @@ window.addEventListener("popstate", (e) => {
   if (at >= 0) navHist = navHist.slice(0, at + 1); else navHist = x.seq ? [x.seq] : navHist;
   try { history.replaceState({ sp: "nav", nav: { ...navSnap(), seq: x.seq, prev: x.prev } }, ""); } catch (_) {}
   if (!sameTab) window.scrollTo(0, 0);
+  else if (ui.tab === "einstellungen" && (wasSetPage !== (ui.setPage || null) || wasNfOnly !== (ui.nfOnly || null))) {
+    // Einstellungsseite gewechselt: oben beginnen, nicht mitten im vorherigen Inhalt.
+    window.scrollTo(0, 0);
+  }
 });
 initCloud();
 render();
@@ -1058,9 +1064,21 @@ function handleLaunch() {
   }
   // Zu einem bestimmten Bereich scrollen (z. B. die Mensa-Karte)
   if (focus) {
+    // Die Verknüpfung „Mensa heute“ soll den zugeklappten Bereich auch öffnen.
+    if (focus === "mensa" && typeof dashFold !== "undefined" && !dashFold.mensa) {
+      dashFold.mensa = true;
+      render();
+    }
     setTimeout(() => {
-      const el = document.getElementById("focus-" + focus);
-      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      const el = focus === "mensa" ? document.getElementById("dashFold-mensa") : document.getElementById("focus-" + focus);
+      if (!el) return;
+      if (focus === "mensa") {
+        const bar = document.querySelector(".topbar");
+        const offset = (bar ? bar.getBoundingClientRect().height : 0) + 8;
+        window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - offset), behavior: "smooth" });
+      } else {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
     }, 400);
   }
   if (p.get("note") && name && date) {

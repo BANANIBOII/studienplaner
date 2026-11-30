@@ -284,7 +284,6 @@ const NF_SUBS = [
   { k: "quiet", t: "Ruhezeit", d: "Keine Nachrichten in dieser Zeit" },
   { k: "log", t: "Verlauf", d: "Alle gesendeten Nachrichten" },
 ];
-const SET_ROW = "display:flex;align-items:center;gap:10px;width:100%;padding:14px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;color:inherit;min-height:56px;font:inherit";
 
 // Verlauf: alle gesendeten Nachrichten aus der Cloud
 async function loadNotifyLog() {
@@ -358,37 +357,56 @@ const SET_ICON = {
   gear: ICON_SVG('<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>'),
 };
 const SETTINGS_LIST = [
-  { k: "darst", t: "Erscheinungsbild", d: "Hell/Dunkel, Designs, Schrift, Farben", w: "design vorlage preset hell dunkel schrift scrollbalken farben kategorie akzent", ic: "🎨", col: "#ec4899" },
-  { k: "stunden", t: "Stundenplan", d: "Semester, Stundenplan-Datei, Kopfzeile, Höhe", w: "stundenplan semester ics termine kopfzeile höhe zoom ferien feiertage vorlesungsfrei", ic: "📅", col: "#0ea5e9" },
-  { k: "arten", t: "Modul-Arten", d: "Vorlesung, Übung, Tutorium und eigene Arten", w: "art arten kategorie kategorien vorlesung übung tutorium praktikum seminar", ic: "🏷️", col: "#14b8a6" },
-  { k: "benach", t: "Benachrichtigungen", d: "Module, Mensa, Fristen, Ruhezeit, Tests", w: "benachrichtigung mensa fristen modul ruhezeit test vorwarnzeit push", ic: "🔔", col: "#f59e0b" },
-  { k: "navi", t: "Bedienung", d: "Startseite, Reiterleiste, Werkzeuge", w: "bedienung startseite reiterleiste navigation haken werkzeuge rückgängig layout", ic: "🧭", col: "#8b5cf6" },
-  { k: "ki", t: "KI-Assistent", d: "Gemini-Key für Mensa, Erinnerungen und mehr", w: "ki ai gemini key schlüssel api assistent mensa erinnerung", ic: "✨", col: "#6366f1" },
-  { k: "geraete", t: "Angemeldete Geräte", d: "Wo du angemeldet bist, und einzelne Geräte abmelden", w: "geräte gerät angemeldet sitzung abmelden login anmeldung", ic: "📱", col: "#64748b" },
-  { k: "diagnose", t: "Diagnose", d: "Abgleich, Konflikte, Speicher, App-Version", w: "diagnose selbsttest prüfung fehler konflikt speicher version cache service worker update abgleich offline", ic: "🩺", col: "#22c55e" },
-  { k: "daten", t: "Daten & Cloud", d: "Sicherung, Cloud-Sync, Papierkorb, Zurücksetzen", w: "backup sicherung export import papierkorb zurücksetzen cloud sync anmelden", ic: "☁️", col: "#10b981" },
+  { k: "darst", t: "Erscheinungsbild", d: "Hell/Dunkel, Designs, Schrift, Farben", w: "design vorlage preset hell dunkel schrift scrollbalken farben kategorie akzent", col: "#ec4899" },
+  { k: "stunden", t: "Stundenplan", d: "Semester, Stundenplan-Datei, Kopfzeile, Höhe", w: "stundenplan semester ics termine kopfzeile höhe zoom ferien feiertage vorlesungsfrei", col: "#0ea5e9" },
+  { k: "arten", t: "Modul-Arten", d: "Vorlesung, Übung, Tutorium und eigene Arten", w: "art arten kategorie kategorien vorlesung übung tutorium praktikum seminar", col: "#14b8a6" },
+  { k: "benach", t: "Benachrichtigungen", d: "Module, Mensa, Fristen, Ruhezeit, Tests", w: "benachrichtigung mensa fristen modul ruhezeit test vorwarnzeit push", col: "#f59e0b" },
+  { k: "navi", t: "Bedienung", d: "Startseite, Reiterleiste, Werkzeuge", w: "bedienung startseite reiterleiste navigation haken werkzeuge rückgängig layout", col: "#8b5cf6" },
+  { k: "ki", t: "KI-Assistent", d: "Gemini-Key für Mensa, Erinnerungen und mehr", w: "ki ai gemini key schlüssel api assistent mensa erinnerung", col: "#6366f1" },
+  { k: "geraete", t: "Angemeldete Geräte", d: "Wo du angemeldet bist, und einzelne Geräte abmelden", w: "geräte gerät angemeldet sitzung abmelden login anmeldung", col: "#64748b" },
+  { k: "diagnose", t: "Diagnose", d: "Abgleich, Konflikte, Speicher, App-Version", w: "diagnose selbsttest prüfung fehler konflikt speicher version cache service worker update abgleich offline", col: "#22c55e" },
+  { k: "daten", t: "Daten & Cloud", d: "Sicherung, Cloud-Sync, Papierkorb, Zurücksetzen", w: "backup sicherung export import papierkorb zurücksetzen cloud sync anmelden", col: "#10b981" },
 ];
+
+// Ein Kopf für alle Einstellungs-Unterseiten: gleicher Zurück-Knopf, gleiches Symbol wie in der Liste.
+// Auf dem Handy steht der Titel schon in der oberen Leiste; dort wird nur der Zurück-Knopf gezeigt.
+function settingsHeadHTML(title, iconKey, col, act) {
+  return `<div class="set-head">
+    <button class="btn ghost set-back" data-act="${act}">‹ Zurück</button>
+    <h2 class="set-title"><span class="setic" style="--c:${col || "#64748b"}">${SET_ICON[iconKey] || SET_ICON.gear}</span>${esc(title)}</h2>
+  </div>`;
+}
+
+// Titel, der in der oberen Leiste steht (dort auch die Unterseiten der Benachrichtigungen)
+function currentSettingsTitle() {
+  if (ui.tab !== "einstellungen" || !ui.setPage) return "";
+  if (ui.setPage === "benach" && ui.nfOnly) {
+    const nf = NF_SUBS.find((x) => x.k === ui.nfOnly);
+    if (nf) return nf.t;
+  }
+  const page = SETTINGS_LIST.find((x) => x.k === ui.setPage);
+  return page ? page.t : "";
+}
 
 function viewSettings() {
   const pages = settingsPages();
   // Benachrichtigungen: eigene Liste mit Unterseiten
   if (ui.setPage === "benach") {
-    const back = (title, act) => `<div class="row" style="gap:10px;margin-bottom:12px"><button class="btn ghost" data-act="${act}">‹ Zurück</button><h2 style="margin:0">${title}</h2></div>`;
     if (!ui.nfOnly) {
-      const rows = NF_SUBS.map((x) => `<button data-act="nfopen" data-k="${x.k}" style="${SET_ROW}"><div class="grow"><b>${x.t}</b><div class="muted" style="font-size:13px">${x.d}</div></div><span class="muted">›</span></button>`).join("");
-      return back("Benachrichtigungen", "setback") + `<div class="card" style="padding:0;overflow:hidden">${rows}</div>`;
+      const rows = NF_SUBS.map((x) => `<button data-act="nfopen" data-k="${x.k}" class="setrow" style="--c:#f59e0b"><span class="grow"><b>${x.t}</b><span class="muted setd">${x.d}</span></span><span class="setchev">›</span></button>`).join("");
+      return settingsHeadHTML("Benachrichtigungen", "benach", "#f59e0b", "setback") + `<div class="card" style="padding:0;overflow:hidden">${rows}</div>`;
     }
     const info = NF_SUBS.find((x) => x.k === ui.nfOnly);
     const body = ui.nfOnly === "geraet" ? deviceNotifyHTML() : ui.nfOnly === "push" ? pushCardHTML() : ui.nfOnly === "log" ? notifyLogHTML() : ui.nfOnly === "custom" ? customNotifyHTML() : ui.nfOnly === "briefing" ? briefingSettingsHTML() : notifyDetailsHTML();
-    return back(info ? info.t : "", "nfback") + body;
+    return settingsHeadHTML(info ? info.t : "", "benach", "#f59e0b", "nfback") + body;
   }
   if (ui.setPage && pages[ui.setPage] !== undefined) {
     const info = SETTINGS_LIST.find((x) => x.k === ui.setPage);
-    return `<div class="row" style="gap:10px;margin-bottom:12px"><button class="btn ghost" data-act="setback">‹ Zurück</button><h2 style="margin:0;display:flex;align-items:center;gap:8px"><span class="setic" style="--c:${info ? info.col : "#64748b"}">${info ? info.ic : ""}</span>${info ? info.t : ""}</h2></div>${pages[ui.setPage]}`;
+    return settingsHeadHTML(info ? info.t : "", ui.setPage, info ? info.col : "#64748b", "setback") + pages[ui.setPage];
   }
   const q = (ui.setQuery || "").trim().toLowerCase();
   const rows = SETTINGS_LIST.filter((x) => !q || `${x.t} ${x.d} ${x.w}`.toLowerCase().includes(q));
-  return `<h2 style="margin-bottom:10px">Einstellungen</h2>
+  return `<h2 class="set-title-main">Einstellungen</h2>
     <input type="search" data-setq="1" placeholder="Einstellungen suchen" value="${esc(ui.setQuery || "")}" style="width:100%;margin-bottom:12px">
     <div class="card setcard">
       ${rows.map((x) => `<button data-act="setopen" data-k="${x.k}" class="setrow" style="--c:${x.col || "#64748b"}"><span class="setic">${SET_ICON[x.k] || SET_ICON.gear}</span><span class="grow"><b>${x.t}</b><span class="muted setd">${x.d}</span></span><span class="setchev">›</span></button>`).join("") || `<div class="muted" style="padding:14px">Nichts gefunden.</div>`}
@@ -642,18 +660,35 @@ function mensaCardHTML() {
   }).join("");
   mensaPrefetchNeighbors(target);
   return `<div class="card mensa-card" id="focus-mensa">
-    <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px">
+    <div class="mensa-head">
       <div class="mensa-title">${mensaTitleHTML(target)}</div>
-      <span class="row" style="gap:6px">
-        <button class="btn ghost" data-act="mensanav" data-v="-1" title="Tag zurück" ${target <= w.mon ? "disabled style=\"opacity:.35\"" : ""}>‹</button>
+      <div class="mensa-nav">
+        <button class="btn ghost mensa-step" data-act="mensanav" data-v="-1" title="Tag zurück" aria-label="Tag zurück" ${target <= w.mon ? "disabled style=\"opacity:.35\"" : ""}>‹</button>
         <button class="btn ghost" data-act="mensanav" data-v="0" title="Zum nächsten Tag mit Speiseplan">${mensaTodayLabel()}</button>
-        <button class="btn ghost" data-act="mensanav" data-v="1" title="Tag vor" ${target >= w.fri ? "disabled style=\"opacity:.35\"" : ""}>›</button>
-        <a class="btn ghost lay-keep" href="https://werkswelt.de/?id=mohm" target="_blank" rel="noopener" title="Speiseplan auf der Website öffnen">${ICON.external}</a>
-        <button class="btn ghost menu-btn" data-act="mensareload" title="Neu laden">${ICON.reload}</button>
-      </span>
+        <button class="btn ghost mensa-step" data-act="mensanav" data-v="1" title="Tag vor" aria-label="Tag vor" ${target >= w.fri ? "disabled style=\"opacity:.35\"" : ""}>›</button>
+        <a class="btn ghost mensa-icon lay-keep" href="https://werkswelt.de/?id=mohm" target="_blank" rel="noopener" title="Speiseplan auf der Website öffnen" aria-label="Speiseplan auf der Website öffnen">${ICON.external}</a>
+        <button class="btn ghost mensa-icon menu-btn" data-act="mensareload" title="Neu laden" aria-label="Neu laden">${ICON.reload}</button>
+      </div>
     </div>
-    <div class="mensa-track" style="margin-top:10px"><div class="mensa-pages">${pages}</div></div>
+    <div class="mensa-track"><div class="mensa-pages">${pages}</div></div>
   </div>`;
+}
+// Höhe der Mensa-Karte am wirklich sichtbaren Bereich ausrichten (auch bei Schriftgröße/Zoom).
+function fitMensaCard() {
+  const card = document.querySelector(".mensa-card");
+  const fold = card && card.closest(".dash-fold");
+  if (!fold) return; // Im freien Layout scrollt die Kachel selbst.
+  const shown = (el) => !!el && getComputedStyle(el).display !== "none";
+  const bar = document.querySelector(".topbar");
+  const tab = document.querySelector(".tabbar");
+  const barH = shown(bar) ? bar.getBoundingClientRect().height : 0;
+  const tabH = shown(tab) ? tab.getBoundingClientRect().height : 0;
+  const sum = fold.querySelector("summary");
+  const sumH = sum ? sum.getBoundingClientRect().height : 0;
+  const zoom = Number(document.body.style.zoom) || 1;
+  // 40 px Luft; durch zoom, weil max-height im gestreckten body gilt.
+  const cap = Math.max(160, (window.innerHeight - barH - tabH - sumH - 40) / zoom);
+  card.style.maxHeight = Math.round(cap) + "px";
 }
 // Nachbartage im Hintergrund holen, damit beim Wischen schon Speisen da sind (höchstens alle 10 Minuten je Tag)
 const mensaPrefetchAt = new Map();
