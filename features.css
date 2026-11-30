@@ -1747,3 +1747,11 @@ button.btn, .btn.btn-sm, body.look-m3 .btn { border-radius: 999px; }
   .dl-slide { flex-basis: calc(100% - 48px); }
   .dl-slide .dl-num { font-size: 30px; }
 }
+
+/* ---------- Mensa am Handy: Karte bleibt im Bild, Gerichte scrollen innen ---------- */
+@media (max-width: 799px) {
+  .mensa-page.is-center { max-height: 46vh; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
+  .mensa-row { grid-template-columns: 74px minmax(0, 1fr) auto; gap: 8px; padding: 7px 0; font-size: 13px; }
+  .mensa-row > span:nth-child(2) { overflow-wrap: anywhere; }
+  .mensa-row .muted { font-size: 12px; }
+}

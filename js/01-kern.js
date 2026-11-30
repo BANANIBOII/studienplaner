@@ -870,7 +870,27 @@ const trashLabel = (it) => {
 };
 
 // Kategorie eines Protokolls: vom Nutzer gewählt (module.kind), sonst aus Namen bzw. ICS-Art erkannt
-const KIND_LABEL = { vl: "Vorlesung", ueb: "Übung", tut: "Tutorium" };
+// Arten von Veranstaltungen: drei Standard-Arten, eigene stehen in den Einstellungen
+const KIND_DEFAULTS = [{ id: "vl", label: "Vorlesung" }, { id: "ueb", label: "Übung" }, { id: "tut", label: "Tutorium" }];
+const KIND_LABEL = { vl: "Vorlesung", ueb: "Übung", tut: "Tutorium" };   // Rückfall für alte Einträge
+const KIND_PLURAL = { vl: "Vorlesungen", ueb: "Übungen", tut: "Tutorien" };
+function kindList() {
+  const own = state.settings && state.settings.kinds;
+  if (Array.isArray(own) && own.length) {
+    return own.filter((k) => k && k.id).map((k) => ({ id: k.id, label: String(k.label || k.id) }));
+  }
+  return KIND_DEFAULTS.map((k) => ({ ...k }));
+}
+function kindLabel(id) {
+  const k = kindList().find((x) => x.id === id);
+  if (k) return k.label;
+  const gone = (state.settings && state.settings.kindGone) || {};
+  return gone[id] || KIND_LABEL[id] || String(id || "Vorlesung");
+}
+// Überschrift im Plural (für Listen), eigene Arten behalten ihren Namen
+function kindTitle(id) {
+  return KIND_PLURAL[id] || kindLabel(id);
+}
 function modKindOf(n) {
   const k = state.modules[n] && state.modules[n].kind;
   if (k) return k;

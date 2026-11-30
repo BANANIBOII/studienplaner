@@ -101,7 +101,7 @@ function exportModuleText(name) {
   if (!m) return;
   const byDate = (a, b) => (a.date || "").localeCompare(b.date || "");
   const noteLine = (n) => `- ${n.date || ""}: ${(n.done || "").trim()}${n.todo ? `\n  To-Do: ${n.todo}` : ""}`;
-  const lines = [name, `Kategorie: ${KIND_LABEL[modKindOf(name)]}`, ""];
+  const lines = [name, `Kategorie: ${kindLabel(modKindOf(name))}`, ""];
   for (const tp of m.topics || []) {
     lines.push(`## ${tp.title}`);
     (m.notes || []).filter((n) => n.topicId === tp.id).sort(byDate).forEach((n) => lines.push(noteLine(n)));
@@ -1432,9 +1432,9 @@ function viewModules() {
   // Art einer Veranstaltung aus dem Namen: Tutorium, Übung oder Vorlesung
   const kf = ui.modKind || "alle";
   const kindOf = modKindOf;
-  const kindLabel = { vl: "Vorlesungen", ueb: "Übungen", tut: "Tutorien" };
+  const kinds = kindList();
   const kindChip = (v, label) => `<button class="btn ${kf === v ? "" : "ghost"}" data-act="modkind" data-v="${v}">${label}</button>`;
-  h += `<div class="row chip-row" style="gap:6px;margin-bottom:10px">${kindChip("alle", "Alle")}${kindChip("vl", "Vorlesungen")}${kindChip("ueb", "Übungen")}${kindChip("tut", "Tutorien")}</div>`;
+  h += `<div class="row chip-row" style="gap:6px;margin-bottom:10px">${kindChip("alle", "Alle")}${kinds.map((k) => kindChip(k.id, kindTitle(k.id))).join("")}</div>`;
   h += `<div class="row" style="justify-content:flex-end;margin-bottom:10px;gap:14px;flex-wrap:wrap"><label class="row" style="font-size:14px"><input type="checkbox" data-act="showhidden" ${ui.showHidden ? "checked" : ""}> Ausgeblendete anzeigen</label>${archived.length ? `<label class="row" style="font-size:14px"><input type="checkbox" data-act="showarchive" ${ui.showArchived ? "checked" : ""}> Archiv (${archived.length})</label>` : ""}</div>`;
   h += gradeOverviewHTML();
   if (allNames.length) h += gradeGoalHTML();
@@ -1443,11 +1443,12 @@ function viewModules() {
     return h + `<div class="card muted">Noch keine Protokolle. Ein Protokoll entsteht, sobald du dazu eine Notiz oder ein Thema anlegst.</div>`;
   }
 
-  const groups = ["vl", "ueb", "tut"].filter((k) => kf === "alle" || kf === k);
+  // Auch Arten anzeigen, die es nicht mehr in der Liste gibt (alte Module behalten ihre Art)
+  const groups = [...new Set([...kinds.map((k) => k.id), ...visible.map(kindOf)])].filter((k) => kf === "alle" || kf === k);
   h += groups.map((k) => {
     const list = visible.filter((n) => kindOf(n) === k);
     if (!list.length) return "";
-    return (kf === "alle" ? `<h4 style="margin-top:18px">${kindLabel[k]}</h4>` : "") +
+    return (kf === "alle" ? `<h4 style="margin-top:18px">${kindTitle(k)}</h4>` : "") +
       laid("prot-" + k, list.map((n) => ({ id: n, w: 4, h: 3, html: cardHTML(n, false) })), `<div class="dash-grid mod-grid">` + list.map((n) => cardHTML(n, false)).join("") + `</div>`);
   }).join("") || `<div class="card muted">Keine Einträge in dieser Auswahl.</div>`;
   if (ui.showHidden && hidden.length) {
@@ -1483,7 +1484,7 @@ function openModuleMenu(name) {
   openModal(`
     <h3>${esc(name)}</h3>
     <div class="menu-list">
-      <button class="btn" data-act="mkind" data-m="${n}">Kategorie: ${KIND_LABEL[modKindOf(name)]} ändern</button>
+      <button class="btn" data-act="mkind" data-m="${n}">Kategorie: ${kindLabel(modKindOf(name))} ändern</button>
       <button class="btn" data-act="mexport" data-m="${n}">Als Textdatei speichern</button>
       <button class="btn" data-act="marchive" data-m="${n}">${state.modules[name] && state.modules[name].archived ? "Aus dem Archiv holen" : "Archivieren"}</button>
       <button class="btn" data-act="medit" data-m="${n}">Bearbeiten (Farbe)</button>
@@ -1498,11 +1499,10 @@ function openKindPicker(name) {
   openModal(`
     <h3>Kategorie von „${esc(name)}“</h3>
     <div class="menu-list">
-      <button class="btn ${modKindOf(name) === "vl" ? "" : "ghost"}" data-act="mkindset" data-m="${n}" data-v="vl">Vorlesung</button>
-      <button class="btn ${modKindOf(name) === "ueb" ? "" : "ghost"}" data-act="mkindset" data-m="${n}" data-v="ueb">Übung</button>
-      <button class="btn ${modKindOf(name) === "tut" ? "" : "ghost"}" data-act="mkindset" data-m="${n}" data-v="tut">Tutorium</button>
+      ${kindList().map((k) => `<button class="btn ${modKindOf(name) === k.id ? "" : "ghost"}" data-act="mkindset" data-m="${n}" data-v="${esc(k.id)}">${esc(k.label)}</button>`).join("")}
     </div>
-    <div class="row"><button class="btn ghost" data-act="mclose">Abbrechen</button></div>`);
+    <div class="row"><button class="btn ghost" data-act="mclose">Abbrechen</button></div>
+    <p class="muted">Weitere Arten legst du in den Einstellungen unter „Modul-Arten“ an.</p>`);
 }
 
 function openModuleEdit(name) {

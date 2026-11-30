@@ -505,6 +505,17 @@ document.addEventListener("click", async (e) => {
       clearModalQuiet();
       commit(); break;
     }
+    case "kinddel": {
+      const id = el.dataset.id;
+      const list = kindList();
+      const gone = list.find((k) => k.id === id);
+      const rest = list.filter((k) => k.id !== id);
+      if (!gone || !rest.length) { showToast("Mindestens eine Art muss bleiben"); break; }
+      // Name merken, damit alte Module weiter ihre Art zeigen
+      state.settings.kinds = rest;
+      state.settings.kindGone = { ...(state.settings.kindGone || {}), [id]: gone.label };
+      commit(); break;
+    }
     case "mcolor": state.modules[ui.modOpen].color = el.dataset.c; commit(); break;
     case "mcolorm": state.modules[m].color = el.dataset.c; commit(); openModuleEdit(m); break;
     case "medit": openModuleEdit(m); break;
@@ -801,6 +812,14 @@ document.addEventListener("change", async (e) => {
     if (!t.checked && at >= 0) lines.splice(at, 1);
     ta.value = lines.join("\n");
     growNoteBox(ta);
+    return;
+  }
+  if (t.dataset.change === "kindlabel") {
+    const id = t.dataset.id;
+    const label = String(t.value || "").trim();
+    if (!label) { render(); return; }
+    state.settings.kinds = kindList().map((k) => (k.id === id ? { ...k, label } : k));
+    commit();
     return;
   }
   if (t.dataset.change === "grade") {
@@ -1661,6 +1680,14 @@ document.addEventListener("submit", async (e) => {
         if (topicId) entry.topicId = topicId;
         mod.notes.push(entry);
       }
+      commit(); break;
+    }
+    case "kindadd": {
+      const label = (data.label || "").trim();
+      if (!label) break;
+      const list = kindList();
+      if (list.some((k) => k.label.toLowerCase() === label.toLowerCase())) { showToast("Diese Art gibt es schon"); break; }
+      state.settings.kinds = [...list, { id: "k" + Date.now().toString(36), label }];
       commit(); break;
     }
     case "quicktodo": {

@@ -61,6 +61,22 @@ function settingsPages() {
       <div class="row" style="margin-top:10px"><button class="btn ghost" data-act="geminidel">Key entfernen</button></div>
     </div>`, iconsCardHTML()];
   pages.geraete = [geraeteHTML()];
+  // Eigene Arten anlegen, umbenennen, löschen (gilt für Protokolle, Filter und Benachrichtigungen)
+  {
+    const kinds = kindList();
+    pages.arten = [`<div class="card"><h3>Arten von Veranstaltungen</h3>
+      <p class="muted" style="margin-top:0">Jede Art lässt sich im Protokoll, im Filter und in den Benachrichtigungen wählen. Die Reihenfolge hier ist die Reihenfolge in den Listen.</p>
+      ${kinds.map((k) => `<div class="row" style="gap:8px;margin-bottom:8px">
+        <input value="${esc(k.label)}" data-change="kindlabel" data-id="${esc(k.id)}" aria-label="Name der Art" style="flex:1">
+        <button class="btn ghost" data-act="kinddel" data-id="${esc(k.id)}" ${kinds.length <= 1 ? "disabled style=\"opacity:.4\"" : ""}>Löschen</button>
+      </div>`).join("")}
+      <form data-form="kindadd" class="row" style="gap:8px;margin-top:12px">
+        <input name="label" placeholder="Neue Art, z. B. Praktikum" style="flex:1" required>
+        <button class="btn">Hinzufügen</button>
+      </form>
+      <p class="muted" style="margin-bottom:0">Bestehende Module behalten ihre Art. Wird eine Art gelöscht, bleibt ihr Name an alten Modulen sichtbar.</p>
+    </div>`];
+  }
   // Erscheinungsbild: Modus, Designs, Schrift, Farben
   pages.darst = [
     `<div class="card"><h3>Hell oder dunkel</h3>
@@ -344,6 +360,7 @@ const SET_ICON = {
 const SETTINGS_LIST = [
   { k: "darst", t: "Erscheinungsbild", d: "Hell/Dunkel, Designs, Schrift, Farben", w: "design vorlage preset hell dunkel schrift scrollbalken farben kategorie akzent", ic: "🎨", col: "#ec4899" },
   { k: "stunden", t: "Stundenplan", d: "Semester, Stundenplan-Datei, Kopfzeile, Höhe", w: "stundenplan semester ics termine kopfzeile höhe zoom ferien feiertage vorlesungsfrei", ic: "📅", col: "#0ea5e9" },
+  { k: "arten", t: "Modul-Arten", d: "Vorlesung, Übung, Tutorium und eigene Arten", w: "art arten kategorie kategorien vorlesung übung tutorium praktikum seminar", ic: "🏷️", col: "#14b8a6" },
   { k: "benach", t: "Benachrichtigungen", d: "Module, Mensa, Fristen, Ruhezeit, Tests", w: "benachrichtigung mensa fristen modul ruhezeit test vorwarnzeit push", ic: "🔔", col: "#f59e0b" },
   { k: "navi", t: "Bedienung", d: "Startseite, Reiterleiste, Werkzeuge", w: "bedienung startseite reiterleiste navigation haken werkzeuge rückgängig layout", ic: "🧭", col: "#8b5cf6" },
   { k: "ki", t: "KI-Assistent", d: "Gemini-Key für Mensa, Erinnerungen und mehr", w: "ki ai gemini key schlüssel api assistent mensa erinnerung", ic: "✨", col: "#6366f1" },

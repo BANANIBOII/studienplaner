@@ -816,3 +816,30 @@ function searchResultsHTML(q) {
   return `<p class="muted" style="margin:0 0 10px">${count} Treffer für „${esc(q)}“</p>${groups.join("")}`;
 }
 
+// ---------- Fristen-Leiste: schon ein kurzer Wisch blättert weiter ----------
+// Das Einrasten des Browsers verlangt fast eine halbe Kartenbreite; hier reicht ein kurzer, zügiger Wisch.
+let dlSwipe = null;
+document.addEventListener("touchstart", (e) => {
+  const s = e.target && e.target.closest ? e.target.closest(".dl-strip") : null;
+  const t = e.touches && e.touches[0];
+  dlSwipe = s && t ? { s, x: t.clientX, y: t.clientY, t: Date.now(), left: s.scrollLeft } : null;
+}, { passive: true });
+document.addEventListener("touchend", (e) => {
+  const g = dlSwipe;
+  dlSwipe = null;
+  if (!g || !g.s.isConnected) return;
+  const t = e.changedTouches && e.changedTouches[0];
+  if (!t) return;
+  const dx = t.clientX - g.x, dy = t.clientY - g.y;
+  const dt = Math.max(1, Date.now() - g.t);
+  // nur waagerechte Gesten, und erst ab kurzem Weg oder zügigem Wisch
+  if (Math.abs(dx) < 24 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+  if (Math.abs(dx) < 56 && Math.abs(dx) / dt < 0.35) return;
+  const s = g.s;
+  const step = s.children.length > 1
+    ? Math.max(1, s.children[1].offsetLeft - s.children[0].offsetLeft)
+    : Math.max(1, s.clientWidth);
+  const idx = Math.round(g.left / step) + (dx < 0 ? 1 : -1);
+  const max = Math.max(0, s.scrollWidth - s.clientWidth);
+  s.scrollTo({ left: Math.max(0, Math.min(max, idx * step)), behavior: "smooth" });
+}, { passive: true });

@@ -601,8 +601,11 @@ function notifyDetailsHTML() {
   const sec = (key, title, body) => (ui.nfOnly && ui.nfOnly !== key) ? "" : `<details class="card" data-nf="${key}"${ui.nfOnly ? " open" : open(key)}><summary style="cursor:pointer;font-weight:600">${title}</summary><div style="margin-top:10px">${body}</div></details>`;
 
   const names = [...new Set(state.events.map((e) => e.name))].sort((a, b) => a.localeCompare(b, "de"));
-  const groups = { vl: [], ueb: [], tut: [] };
-  names.forEach((name) => { groups[modKindOf(name)] ? groups[modKindOf(name)].push(name) : groups.vl.push(name); });
+  // Je Art eine Gruppe; eigene Arten aus den Einstellungen sind dabei
+  const kinds = kindList();
+  const groups = {};
+  kinds.forEach((k) => { groups[k.id] = []; });
+  names.forEach((name) => { const k = modKindOf(name); (groups[k] || (groups[k] = [])).push(name); });
   const modRow = (name) => {
     const m = n.mods[name] || {};
     const on = modNotifyOn(name, n);
@@ -627,7 +630,7 @@ function notifyDetailsHTML() {
     `<p class="muted" style="margin:0 0 10px">Vor jedem Termin kommt eine Nachricht mit Name, Uhrzeit, Raum und Dozent. Der Knopf „Notiz schreiben“ öffnet direkt das Notizfenster.</p>
      <label class="row" style="gap:8px">Vorwarnzeit für alle <input type="number" min="0" max="180" value="${n.lead}" data-change="notify" data-k="lead" style="width:80px"> min</label>
      <p class="muted" style="margin:12px 0 0">Pro Modul: an/aus und eigene Vorwarnzeit (leer = die allgemeine Zeit).</p>
-     ${modGroup("Vorlesungen", groups.vl)}${modGroup("Übungen", groups.ueb)}${modGroup("Tutorien", groups.tut)}
+     ${[...kinds.map((k) => k.id), ...Object.keys(groups).filter((k) => !kinds.some((x) => x.id === k))].map((k) => modGroup(kindTitle(k), groups[k] || [])).join("")}
      ${names.length ? "" : `<p class="muted">Noch keine Termine geladen.</p>`}`);
   h += sec("mensa", "Mensa",
     `<label class="row" style="gap:8px">${chk("mensa.on", n.mensa.on)} Mensa-Nachricht an (Mo–Fr)</label>
