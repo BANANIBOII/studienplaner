@@ -481,8 +481,13 @@ function lerncoachHTML() {
       </div>`
     : `<div class="muted">Lege eine Klausur an (To-Do, Art „Klausur“, mit Modul). Dann zeige ich hier das dringendste Modul.</div>`;
 
+  // Im Dashboard nur die ersten drei Zeilen, der Rest hinter „Mehr“ – sonst wird die Karte zu lang
+  const lcMore = (rows, n = 3) => (rows.length > n
+    ? rows.slice(0, n).join("") + `<details class="coach-fold lc-more"><summary>Mehr <span class="fold-n">${rows.length - n}</span></summary>${rows.slice(n).join("")}</details>`
+    : rows.join(""));
+
   const lueckenBlock = luecken.length
-    ? luecken.map((l) => `<div class="listrow">Freie Lernzeit von ${fmtMin(l.von)} bis ${fmtMin(l.bis)}${fokusName ? ` – ideal für ${esc(fokusName)}` : ""}</div>`).join("")
+    ? lcMore(luecken.map((l) => `<div class="listrow">Freie Lernzeit von ${fmtMin(l.von)} bis ${fmtMin(l.bis)}${fokusName ? ` – ideal für ${esc(fokusName)}` : ""}</div>`))
     : `<div class="muted">Heute keine Lücke von 45 Minuten mehr.</div>`;
 
   const wdhBlock = wdh.length
@@ -503,11 +508,11 @@ function lerncoachHTML() {
   </details>`;
 
   const unklarBlock = unklar.length
-    ? unklar.slice(0, 12).map((x) => `<div class="listrow" style="align-items:center;gap:8px">
+    ? lcMore(unklar.map((x) => `<div class="listrow" style="align-items:center;gap:8px">
         <div class="grow"><b>${esc(x.p.text.trim())}</b><div class="muted" style="font-size:12px">${esc(notizTitel(x.name, x.m, x.n))}</div></div>
         <button class="btn ghost btn-sm" data-act="lcopen" data-m="${enc(x.name)}">Öffnen</button>
         <button class="btn btn-sm" data-act="unklarok" data-m="${enc(x.name)}" data-id="${x.n.id}" data-p="${esc(x.p.id)}">Abhaken</button>
-      </div>`).join("") + (unklar.length > 12 ? `<div class="muted">… und ${unklar.length - 12} weitere</div>` : "")
+      </div>`))
     : `<div class="muted">Keine offenen Wissenslücken. Trag im Notizfenster unter „Unklar“ ein, was du vertiefen willst.</div>`;
 
   return `<div class="card lerncoach">

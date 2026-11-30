@@ -1699,3 +1699,48 @@ mark { background: color-mix(in srgb, var(--accent) 32%, transparent); color: in
   .scenario-grid { grid-template-columns: 1fr 1fr; }
   .scenario-grid > div:last-child { grid-column: 1 / -1; }
 }
+
+/* ---------- Countdown: eine Karte pro Frist, wischbar ---------- */
+.cd-head { justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+.cd-ctrl { gap: 4px; align-items: center; flex: none; }
+.cd-count { font-size: 12px; min-width: 46px; text-align: center; font-variant-numeric: tabular-nums; }
+.cd-nav { min-height: 32px; padding: 0 10px; line-height: 1; }
+.cd-strip { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.cd-strip::-webkit-scrollbar { display: none; }
+.cd-slide {
+  flex: 0 0 100%; min-width: 0; scroll-snap-align: start;
+  display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 10px;
+  text-align: left; font: inherit; color: inherit; cursor: pointer;
+  padding: 10px 12px; border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--c) 35%, var(--line));
+  background: color-mix(in srgb, var(--c) 10%, transparent);
+}
+.cd-num { font-size: 32px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.cd-unit { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.cd-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.cd-info b, .cd-info > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-kind { font-size: 12px; }
+
+/* ---------- Klappen: Höhe weich statt Sprung ---------- */
+:root { interpolate-size: allow-keywords; }
+.dash-fold::details-content, .coach-fold::details-content {
+  block-size: 0; overflow: hidden;
+  transition: block-size .22s cubic-bezier(.2, .8, .2, 1), content-visibility .22s allow-discrete;
+}
+.dash-fold[open]::details-content, .coach-fold[open]::details-content { block-size: auto; }
+@media (prefers-reduced-motion: reduce) {
+  .dash-fold::details-content, .coach-fold::details-content { transition: none; }
+}
+
+/* Heute-Markierung liegt innen im Tag und bleibt beim Klappen stehen */
+.mday.today { box-shadow: inset 0 0 0 2px var(--accent); }
+.month.anim-fold .mday.today { animation: none; }
+
+/* Knopfgrößen teilen sich eine Form */
+.btn.btn-sm { border-radius: 12px; }
+
+/* Einzelne Einträge in „Alle Einträge“: eine Zeile oder mit Zusatzzeile */
+.tr-toggle { flex: none; min-width: 30px; padding: 0 6px; line-height: 1; opacity: .7; }
+
+/* Buttons haben überall dieselbe Form – auch dort, wo ein Design-Preset Pillen vorsah */
+button.btn, .btn.btn-sm, body.look-m3 .btn { border-radius: 999px; }

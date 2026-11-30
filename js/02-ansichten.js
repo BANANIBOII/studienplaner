@@ -149,7 +149,7 @@ function nowLectureHTML(now) {
   const ev = running || next;
   if (!ev) return "";
   const min = running ? ev.end - nowMin : ev.start - nowMin;
-  const restTxt = running ? `noch ${min} Min` : `in ${min} Min`;
+  const restTxt = running ? `noch ${durText(min)}` : `in ${durText(min)}`;
   return `<div class="card now-card">
     <div class="now-info">
       <span class="muted">${running ? "Läuft jetzt" : "Als Nächstes"} · ${restTxt}</span>
@@ -211,7 +211,6 @@ function viewDashboard() {
         <button class="btn ghost menu-btn" data-act="dashmenu" title="Einstellungen">${ICON.more}</button></div>
       ${todayPlanHTML()}
       ${dashDayButton(now)}
-      ${iso(dashDay(now)) === iso(now) ? tomorrowHTML() : ""}
     </div>`;
   const todoCard = `<div class="card todo-compact">
         <h3>Anstehende To-Dos · diese Woche</h3>
@@ -386,33 +385,55 @@ function notePanelHTML(name, date) {
   </div>`;
 }
 
-// Morgen auf einen Blick
-function tomorrowHTML() {
-  const t = addDays(new Date(), 1);
-  const evs = state.events.filter((e) => e.date === iso(t)).sort((a, b) => a.start - b.start);
-  const head = `<div class="muted" style="margin:14px 0 4px;font-weight:700">Morgen · ${WEEKDAYS_LONG[(t.getDay() + 6) % 7]}</div>`;
-  if (!evs.length) return head + `<div class="muted">Keine Termine.</div>`;
-  return head + evs.map((e) => `<div class="listrow" data-act="modgo" data-m="${enc(e.name)}" style="cursor:pointer">
-      <span class="pdot" style="background:${colorOf(e.name)}"></span>
-      <div class="grow"><b>${esc(e.name)}</b><div class="muted">${fmtMin(e.start)}–${fmtMin(e.end)}${e.room ? " · " + esc(e.room) : ""}</div></div>
-    </div>`).join("");
-}
-
-// Countdown: je Kategorie die nächsten drei, nach kürzester Frist sortiert
-function countdownBlock() {
+// Alle kommenden Fristen (Klausuren, Abgaben, datierte To-Dos) nach Datum, die nächste zuerst
+function cdItems() {
   const today = iso(new Date());
-  const groups = [["todo", "To-Dos"], ["abgabe", "Abgaben"], ["klausur", "Klausuren"]];
-  const sortFn = (a, b) => (a.date || "9999").localeCompare(b.date || "9999");
-  // Drei Spalten nebeneinander (je Art die nächsten drei). Tippen öffnet den Eintrag, Gedrückthalten wie überall.
-  return `<div class="card"><h3>Countdown</h3><div class="cd-grid">${groups.map(([type, label]) => {
-    const items = state.todos
-      .filter((t) => t.type === type && !t.done && (!t.date || t.date >= today))
-      .sort(sortFn).slice(0, 3);
-    return `<div class="cd-col" style="--c:${catColor(type)}"><div class="cd-label">${label}</div>${items.length
-      ? items.map((t) => `<button class="cd-item" data-lp="${t.id}" data-act="todoopen" data-id="${t.id}">
-          <b>${esc(t.title)}</b><span style="color:${dueColor(t.date, type)}">${t.date ? countdownText(t.date) : "Termin folgt"}</span></button>`).join("")
-      : `<div class="muted cd-none">Keine</div>`}</div>`;
-  }).join("")}</div></div>`;
+  return state.todos
+    .filter((t) => !t.done && t.date && t.date >= today)
+    .map((t) => ({ ...t, d: Math.round((parseIso(t.date) - parseIso(today)) / 86400000) }))
+    .sort((a, b) => a.date.localeCompare(b.date) || String(a.time || "99:99").localeCompare(String(b.time || "99:99")));
+}
+// Countdown: eine Karte pro Frist, von links nach rechts wischbar (die nächste zuerst)
+function countdownBlock() {
+  const items = cdItems();
+  if (!items.length) return `<div class="card"><h3 style="margin:0 0 6px">Countdown</h3><div class="muted">Keine Fristen in Sicht.</div></div>`;
+  const head = `<div class="row cd-head">
+      <h3 style="margin:0">Countdown</h3>
+      ${items.length > 1 ? `<div class="row cd-ctrl">
+        <button class="btn ghost cd-nav" data-act="cdgo" data-v="-1" aria-label="Vorherige Frist">‹</button>
+        <span class="cd-count muted">1 / ${items.length}</span>
+        <button class="btn ghost cd-nav" data-act="cdgo" data-v="1" aria-label="Nächste Frist">›</button>
+      </div>` : ""}
+    </div>`;
+  const slides = items.map((t) => {
+    const col = catColor(t.type);
+    return `<button class="cd-slide" data-lp="${t.id}" data-act="todoopen" data-id="${t.id}" style="--c:${col}">
+      <span class="cd-num" style="color:${col}">${t.d === 0 ? "Heute" : t.d === 1 ? "Morgen" : t.d}</span>
+      <span class="cd-unit muted">${t.d > 1 ? "Tage" : ""}</span>
+      <span class="cd-info"><span class="muted cd-kind">${CAT_LABEL[t.type] || "To-Do"}${t.module ? " · " + esc(t.module) : ""}</span>
+        <b>${esc(t.title)}</b>
+        <span class="muted">${fmtD(parseIso(t.date))}${t.time ? " · " + esc(t.time) : ""}</span></span>
+    </button>`;
+  }).join("");
+  return `<div class="card">${head}<div class="cd-strip" id="cdStrip">${slides}</div></div>`;
+}
+// Zähler der aktuell sichtbaren Frist aktualisieren
+function cdCount(s) {
+  const n = s.children.length;
+  if (!n) return;
+  const i = Math.min(n, Math.max(1, Math.round(s.scrollLeft / (s.clientWidth || 1)) + 1));
+  const c = s.parentElement && s.parentElement.querySelector(".cd-count");
+  if (c) c.textContent = `${i} / ${n}`;
+}
+// Nach jedem Neuaufbau am frischen Element lauschen (Scroll-Ereignisse von Elementen erreichen kein Dokument-Listener)
+function hookCdStrip() {
+  const s = document.getElementById("cdStrip");
+  if (!s || s._cdHooked) return;
+  s._cdHooked = true;
+  const later = () => setTimeout(() => cdCount(s), 260);
+  // Nach dem Wischen/Tippen zählt die Karte neu; scrollend gibt es nicht überall
+  ["scrollend", "touchend", "pointerup", "wheel", "keyup"].forEach((ev) => s.addEventListener(ev, later, { passive: true }));
+  cdCount(s);
 }
 
 // Vibration nur, wenn sie in den Benachrichtigungs-Einstellungen dieses Geräts nicht aus ist
@@ -1269,7 +1290,8 @@ function todoRow(t) {
   return `<div class="listrow${ui.popId === t.id ? " pop" : ""}" data-drag="${t.id}">
     <input type="checkbox" data-act="tdone" data-id="${t.id}" ${t.done ? "checked" : ""} ${canCheck(t) ? "" : "disabled"}>
     <div class="grow"><span class="${t.done ? "done-title" : ""}"><b>${esc(t.title)}</b></span>
-      <div class="muted" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span style="color:${c};display:inline-flex;align-items:center;gap:4px">${typeIcon(t.type, c, 13)}${CAT_LABEL[t.type] || "To-Do"}</span>${t.time ? " · " + esc(t.time) : ""}${t.date ? "" : " · Termin folgt"}${t.module ? `<span class="modtag" style="color:${colorOf(t.module)}">${esc(t.module)}</span>` : ""}</div></div>
+      ${(ui.calCollapsed || {})[t.id] ? "" : `<div class="muted tr-meta" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span style="color:${c};display:inline-flex;align-items:center;gap:4px">${typeIcon(t.type, c, 13)}${CAT_LABEL[t.type] || "To-Do"}</span>${t.time ? " · " + esc(t.time) : ""}${t.date ? "" : " · Termin folgt"}${t.module ? `<span class="modtag" style="color:${colorOf(t.module)}">${esc(t.module)}</span>` : ""}</div>`}</div>
+    <button class="btn ghost tr-toggle" data-act="caltoggle" data-id="${t.id}" aria-label="${(ui.calCollapsed || {})[t.id] ? "Ausklappen" : "Einklappen"}" title="${(ui.calCollapsed || {})[t.id] ? "Ausklappen" : "Einklappen"}">${(ui.calCollapsed || {})[t.id] ? "▸" : "▾"}</button>
     <span class="prio ${prio}">${prio}</span>
     <button class="btn ghost" data-act="tedit" data-id="${t.id}">${ICON.edit}</button>
   </div>`;

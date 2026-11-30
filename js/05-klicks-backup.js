@@ -670,6 +670,28 @@ document.addEventListener("click", async (e) => {
     case "designopen": openDesignModal(); break;
     case "dashnext": ui.dashNext = { stamp: iso(new Date()), date: iso(nextWorkday(new Date())) }; render(); break;
     case "dashtoday": ui.dashNext = null; render(); break;
+    case "caltoggle": {
+      const id = el.dataset.id;
+      const col = { ...(ui.calCollapsed || {}) };
+      if (col[id]) delete col[id]; else col[id] = true;
+      ui.calCollapsed = col;
+      render();
+      break;
+    }
+    case "cdgo": {
+      const s = document.getElementById("cdStrip");
+      if (s) {
+        const step = Math.max(1, s.clientWidth);
+        const target = s.scrollLeft + (Number(el.dataset.v) || 1) * step;
+        s.scrollTo({ left: target, behavior: "smooth" });
+        // Im Hintergrund-Tab kann der Browser das weiche Scrollen auslassen: dann direkt springen
+        setTimeout(() => {
+          if (Math.abs(s.scrollLeft - target) > 4) s.scrollLeft = target;
+          cdCount(s);
+        }, 450);
+      }
+      break;
+    }
     case "presetsave": {
       const name = await appPrompt("Name für dieses Design:");
       if (!name || !name.trim()) break;

@@ -590,6 +590,13 @@ function mensaIcons(g) {
   return (g.bilder || []).map((u) => `<img src="${esc(u)}" alt="" loading="lazy" style="width:18px;height:18px;vertical-align:middle;margin-right:3px">`).join("");
 }
 // Titel eines Tages (Kopfzeile der Karte; bleibt beim Wischen stehen, wie die Wochentage im Stundenplan)
+// Beschriftung des Sprungknopfs: am Wochenende heißt er wie der nächste Tag mit Speiseplan
+function mensaTodayLabel() {
+  const today = iso(new Date());
+  const w = mensaWeek();
+  if (today >= w.mon && today <= w.fri) return "Heute";
+  return WEEKDAYS_LONG[(parseIso(w.mon).getDay() + 6) % 7];
+}
 function mensaTitleHTML(day) {
   const today = iso(new Date());
   const wochentag = parseIso(day).toLocaleDateString("de-DE", { weekday: "long" });
@@ -638,7 +645,7 @@ function mensaCardHTML() {
       <div class="mensa-title">${mensaTitleHTML(target)}</div>
       <span class="row" style="gap:6px">
         <button class="btn ghost" data-act="mensanav" data-v="-1" title="Tag zurück" ${target <= w.mon ? "disabled style=\"opacity:.35\"" : ""}>‹</button>
-        <button class="btn ghost" data-act="mensanav" data-v="0" title="Zu heute">Heute</button>
+        <button class="btn ghost" data-act="mensanav" data-v="0" title="Zum nächsten Tag mit Speiseplan">${mensaTodayLabel()}</button>
         <button class="btn ghost" data-act="mensanav" data-v="1" title="Tag vor" ${target >= w.fri ? "disabled style=\"opacity:.35\"" : ""}>›</button>
         <a class="btn ghost lay-keep" href="https://werkswelt.de/?id=mohm" target="_blank" rel="noopener" title="Speiseplan auf der Website öffnen">${ICON.external}</a>
         <button class="btn ghost menu-btn" data-act="mensareload" title="Neu laden">${ICON.reload}</button>

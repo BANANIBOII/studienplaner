@@ -109,6 +109,13 @@ const WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 const WEEKDAYS_LONG = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
 const MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 const PRIO_ORDER = { hoch: 0, mittel: 1, niedrig: 2 };
+// Zeitabstände in Minuten: unter einer Stunde in Minuten, darüber in Stunden und Minuten
+function durText(min) {
+  const m = Math.max(0, Math.round(Number(min) || 0));
+  if (m < 60) return `${m} Min`;
+  const h = Math.floor(m / 60), r = m % 60;
+  return r ? `${h} Std und ${r} Min` : `${h} Std`;
+}
 const CAT_LABEL = { todo: "To-Do", abgabe: "Abgabe", klausur: "Klausur" };
 const SWIPE_MIN_PX = 70;
 const HISTORY_MAX = 20;
@@ -1227,6 +1234,7 @@ function renderNow() {
     if (newWeek) newWeek.scrollTop = keepScroll;
   }
   appEl.dataset.shownTab = ui.tab;
+  hookCdStrip();
   kiFabSync();
   document.documentElement.classList.toggle("plan-tab", ui.tab === "stundenplan");
   // Kopfzeile: zeigt den Titel der Seite (oder des geöffneten Bereichs)
