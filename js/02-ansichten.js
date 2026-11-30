@@ -160,6 +160,28 @@ function nowLectureHTML(now) {
   </div>`;
 }
 
+// „Nächste Frist“: dieselbe Karte wie bisher, weitere Fristen liegen seitlich daneben
+function nextDeadlineCard() {
+  const today = iso(new Date());
+  const items = state.todos
+    .filter((t) => ["klausur", "abgabe"].includes(t.type) && !t.done && t.date && t.date >= today)
+    .sort((a, b) => a.date.localeCompare(b.date) || String(a.time || "99:99").localeCompare(String(b.time || "99:99")));
+  if (!items.length) return `<div class="card muted">Keine Klausur oder Abgabe in Sicht.</div>`;
+  const slides = items.map((t) => {
+    const days = Math.round((parseIso(t.date) - parseIso(today)) / 86400000);
+    const big = days === 0 ? "Heute" : days === 1 ? "Morgen" : String(days);
+    const col = catColor(t.type);
+    return `<button class="card deadline dl-slide" data-act="todoopen" data-id="${t.id}" style="border-left:6px solid ${col}">
+      <span class="dl-num" style="color:${col}">${big}</span>
+      <span class="dl-unit muted">${days > 1 ? "Tage" : ""}</span>
+      <span class="dl-info"><span class="muted">${CAT_LABEL[t.type] || "Frist"}</span><b>${esc(t.title)}</b><span class="muted">${fmtD(parseIso(t.date))}${t.time ? " · " + esc(t.time) : ""}</span></span>
+    </button>`;
+  }).join("");
+  return `<div class="dl-wrap"><div class="dl-strip${items.length === 1 ? " is-single" : ""}" id="dlStrip">${slides}</div>${items.length > 1
+    ? `<div class="dl-ctrl"><button class="btn ghost dl-nav" data-act="dlgo" data-v="-1" aria-label="Vorherige Frist">‹</button><button class="btn ghost dl-nav" data-act="dlgo" data-v="1" aria-label="Nächste Frist">›</button></div>`
+    : ""}</div>`;
+}
+
 // Auf-/zugeklappte Bereiche unterm Dashboard, damit die Ansicht kurz bleibt und der
 // Zustand beim Neuaufbau nicht verloren geht (gleiches Muster wie beim Lerncoach).
 let dashFold = { mensa: false, rueck: false, links: false };

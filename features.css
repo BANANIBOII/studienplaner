@@ -1735,8 +1735,11 @@ button.btn, .btn.btn-sm, body.look-m3 .btn { border-radius: 999px; }
   flex: 0 0 calc(100% - 56px); min-width: 0; scroll-snap-align: start;
   margin: 0; text-align: left; font: inherit; color: inherit; cursor: pointer;
 }
-.dl-slide .dl-num { font-size: 52px; }
+.dl-slide:active { transform: none; }
+.dl-strip.is-single .dl-slide { flex-basis: 100%; }
 .dl-ctrl { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 6px; }
+/* Pfeile nur dort, wo es keinen Finger zum Wischen gibt */
+@media (hover: none) { .dl-ctrl { display: none; } }
 .dl-nav { min-height: 32px; padding: 0 10px; line-height: 1; }
 @media (max-width: 799px) {
   .dl-slide { flex-basis: calc(100% - 48px); }
