@@ -266,24 +266,51 @@ const docForCloud = (s) => { const d = syncable(s); delete d.history; delete d.f
 // Der Minuten-Abgleich hat bisher jedes Mal das komplette Dokument geholt. Bei Mitschriften sind
 // das schnell ein paar hundert KB pro Minute – das allein kann mehrere GB Egress im Monat kosten.
 // Jetzt wird zuerst nur der Zeitstempel gelesen (winzig); das Dokument kommt nur, wenn sich auf
-// dem Server wirklich etwas geändert hat. Der zuletzt gelesene Stand bleibt im Arbeitsspeicher.
+// dem Server wirklich etwas geändert hat. Der Zeitstempel wird auch im Gerät gemerkt, damit
+// schon das Öffnen der App ohne Volllauf auskommt, wenn am Server nichts Neues liegt.
+const REMOTE_STAMP_LS = "studienplaner-remote-stamp";
 let remoteStamp = null;
 let remoteCache = null;
 let remoteOwner = null;
-function forgetRemote() { remoteStamp = null; remoteCache = null; remoteOwner = null; }
+try {
+  const r = JSON.parse(localStorage.getItem(REMOTE_STAMP_LS) || "null");
+  if (r && r.userId && r.stamp) { remoteOwner = r.userId; remoteStamp = r.stamp; }
+} catch (_) {}
+function rememberStamp(userId, stamp) {
+  remoteOwner = userId;
+  remoteStamp = stamp || null;
+  try {
+    if (stamp) localStorage.setItem(REMOTE_STAMP_LS, JSON.stringify({ userId, stamp }));
+    else localStorage.removeItem(REMOTE_STAMP_LS);
+  } catch (err) { console.error("Serverstand merken", err); }
+}
+function forgetRemote() {
+  remoteStamp = null;
+  remoteCache = null;
+  remoteOwner = null;
+  try { localStorage.removeItem(REMOTE_STAMP_LS); } catch (_) {}
+}
+// Anzeige-relevante Felder für den Vergleich mit dem gemeinsamen Stand (Papierkorb zählt nicht)
+const coreForCompare = (d) => { const c = { ...d }; delete c.trash; delete c.history; delete c.future; return c; };
+// Gleicher Inhalt, egal in welcher Schlüsselreihenfolge (kommt aus dem Gerät bzw. aus der Datenbank)
+const stableKey = (k, v) => (v && typeof v === "object" && !Array.isArray(v)
+  ? Object.fromEntries(Object.keys(v).sort().map((x) => [x, v[x]]))
+  : v);
+const sameJson = (a, b) => JSON.stringify(a, stableKey) === JSON.stringify(b, stableKey);
+// Ergebnis: { doc, unchanged }. unchanged = Zeitstempel gleich dem zuletzt gesehenen, nichts geladen.
 async function pullRemoteDoc(userId) {
-  if (remoteOwner !== userId) forgetRemote();
+  if (remoteOwner !== userId) { remoteCache = null; remoteStamp = null; }
   const { data, error } = await sb.from("user_data").select("updated_at").eq("user_id", userId).maybeSingle();
   if (error) throw error;
-  remoteOwner = userId;
-  if (!data) { remoteStamp = null; remoteCache = null; return null; }
+  if (!data) { remoteCache = null; rememberStamp(userId, null); return { doc: null, unchanged: false }; }
   const stamp = data.updated_at;
-  if (remoteCache && stamp && stamp === remoteStamp) return remoteCache;
+  // Serverstand ist derselbe wie beim letzten Abgleich: das Dokument bleibt ungeladen
+  if (stamp && stamp === remoteStamp) return { doc: remoteCache, unchanged: true };
   const { data: full, error: ferr } = await sb.from("user_data").select("data").eq("user_id", userId).maybeSingle();
   if (ferr) throw ferr;
-  remoteStamp = stamp;
   remoteCache = full && full.data ? full.data : null;
-  return remoteCache;
+  rememberStamp(userId, stamp);
+  return { doc: remoteCache, unchanged: false };
 }
 async function cloudSync(opts) {
   if (!session) return;
@@ -292,9 +319,16 @@ async function cloudSync(opts) {
   if (!(opts && opts.quiet)) setStatus("synchronisiere …");
   try {
     const local = docForCloud(state);
-    const remote = await pullRemoteDoc(session.user.id);
+    const pulled = await pullRemoteDoc(session.user.id);
+    const remote = pulled.doc;
     let merged = local;
-    if (remote) {
+    let needWrite = false;
+    if (pulled.unchanged) {
+      // Nichts Neues am Server: nur hochladen, wenn dieses Gerät seit dem letzten Abgleich
+      // etwas geändert hat. Ohne gemeinsamen Stand ist kein sicherer Vergleich möglich.
+      if (syncBase) needWrite = !sameJson(coreForCompare(local), syncBase);
+      else needWrite = true;
+    } else if (remote) {
       merged = mergeDocs(syncBase || {}, local, remote);
       // Alte Fassungen in der Cloud enthielten den Verlauf: beim nächsten Schreiben mit aufräumen
       delete merged.history;
@@ -312,10 +346,14 @@ async function cloudSync(opts) {
         saveDevice();
         safeRender();
       }
+      needWrite = !sameVal(merged, remote);
+    } else {
+      // Noch kein Serverstand: anlegen
+      needWrite = true;
     }
     // Nur schreiben, wenn sich wirklich etwas geändert hat: der Minuten-Abgleich soll nicht
     // bei jedem Lauf denselben Stand erneut hochladen.
-    if (!remote || !sameVal(merged, remote)) {
+    if (needWrite) {
       const { error: werr } = await sb.from("user_data").upsert({
         user_id: session.user.id,
         data: merged,
@@ -324,10 +362,9 @@ async function cloudSync(opts) {
       if (werr) throw werr;
       // Was gerade geschrieben wurde, ist der neue Serverstand. Den Zeitstempel holen (winzig),
       // damit der nächste Minuten-Lauf nicht wieder das ganze Dokument laden muss.
-      remoteOwner = session.user.id;
       remoteCache = merged;
       const { data: head, error: herr } = await sb.from("user_data").select("updated_at").eq("user_id", session.user.id).maybeSingle();
-      remoteStamp = (!herr && head && head.updated_at) || null;
+      rememberStamp(session.user.id, (!herr && head && head.updated_at) || null);
     }
     const { history, future, trash, ...core } = merged;
     syncBase = JSON.parse(JSON.stringify(core));
