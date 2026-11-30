@@ -678,16 +678,7 @@ document.addEventListener("click", async (e) => {
       render();
       break;
     }
-    case "dlgo": {
-      const s = document.getElementById("dlStrip");
-      if (s) {
-        const step = s.children.length > 1
-          ? Math.max(1, s.children[1].offsetLeft - s.children[0].offsetLeft)
-          : Math.max(1, s.clientWidth);
-        s.scrollBy({ left: (Number(el.dataset.v) || 1) * step, behavior: "smooth" });
-      }
-      break;
-    }
+    case "dlgo": dlScroll(Number(el.dataset.v) || 1); break;
     case "presetsave": {
       const name = await appPrompt("Name für dieses Design:");
       if (!name || !name.trim()) break;

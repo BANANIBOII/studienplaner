@@ -181,6 +181,15 @@ function nextDeadlineCard() {
     ? `<div class="dl-ctrl"><button class="btn ghost dl-nav" data-act="dlgo" data-v="-1" aria-label="Vorherige Frist">‹</button><button class="btn ghost dl-nav" data-act="dlgo" data-v="1" aria-label="Nächste Frist">›</button></div>`
     : ""}</div>`;
 }
+// Eine Frist weiterblättern (Pfeile am Desktop); scrollBy klemmt von selbst am Rand
+function dlScroll(v) {
+  const s = document.getElementById("dlStrip");
+  if (!s) return;
+  const step = s.children.length > 1
+    ? Math.max(1, s.children[1].offsetLeft - s.children[0].offsetLeft)
+    : Math.max(1, s.clientWidth);
+  s.scrollBy({ left: (Number(v) || 1) * step, behavior: "smooth" });
+}
 
 // Auf-/zugeklappte Bereiche unterm Dashboard, damit die Ansicht kurz bleibt und der
 // Zustand beim Neuaufbau nicht verloren geht (gleiches Muster wie beim Lerncoach).
