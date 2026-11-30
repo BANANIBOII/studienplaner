@@ -1,9 +1,11 @@
 // Offline-Unterstützung: lädt immer aus dem Netz, nutzt den Cache nur wenn offline.
-const CACHE = "studienplaner-v69";
+const CACHE = "studienplaner-v70";
 const FILES = ["./", "index.html", "styles.css", "features.css", "js/01-kern.js", "js/02-ansichten.js", "js/03-einstellungen.js", "js/04-gesten-kalender.js", "js/05-klicks-backup.js", "js/06-cloud-start.js", "js/07-lerncoach.js", "config.js", "manifest.json", "icon.svg"];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: "reload" umgeht den HTTP-Cache: sonst könnte ein Deploy alte und neue Dateien mischen
+  const reqs = FILES.map((u) => new Request(u, { cache: "reload" }));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(reqs)).then(() => self.skipWaiting()));
 });
 
 // Alte Caches (frühere Versionen) entfernen
