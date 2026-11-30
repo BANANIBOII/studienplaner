@@ -1732,7 +1732,7 @@ button.btn, .btn.btn-sm, body.look-m3 .btn { border-radius: 999px; }
 }
 .dl-strip::-webkit-scrollbar { display: none; }
 .dl-slide {
-  flex: 0 0 calc(100% - 34px); min-width: 0; scroll-snap-align: start;
+  flex: 0 0 calc(100% - 56px); min-width: 0; scroll-snap-align: start;
   margin: 0; text-align: left; font: inherit; color: inherit; cursor: pointer;
 }
 .dl-slide .dl-num { font-size: 52px; }
@@ -1740,6 +1740,6 @@ button.btn, .btn.btn-sm, body.look-m3 .btn { border-radius: 999px; }
 .dl-count { font-size: 12px; min-width: 46px; text-align: center; font-variant-numeric: tabular-nums; }
 .dl-nav { min-height: 32px; padding: 0 10px; line-height: 1; }
 @media (max-width: 799px) {
-  .dl-slide { flex-basis: calc(100% - 26px); }
+  .dl-slide { flex-basis: calc(100% - 48px); }
   .dl-slide .dl-num { font-size: 30px; }
 }

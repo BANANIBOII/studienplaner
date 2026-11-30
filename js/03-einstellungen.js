@@ -457,18 +457,13 @@ function openModal(html) {
 }
 // ---------- Nächste Frist (Countdown, groß) und Rückblick ----------
 const TAB_NAMES = { dashboard: "Dashboard", stundenplan: "Stundenplan", kalender: "Kalender & To-Dos", protokolle: "Vorlesungs-Protokolle", einstellungen: "Einstellungen" };
-// Alle kommenden Fristen, die nächste zuerst
-function deadlineItems() {
-  const today = iso(new Date());
-  return state.todos
-    .filter((t) => !t.done && t.date && t.date >= today)
-    .sort((a, b) => a.date.localeCompare(b.date) || String(a.time || "99:99").localeCompare(String(b.time || "99:99")));
-}
 // „Nächste Frist“: dieselbe Karte wie bisher, weitere Fristen liegen seitlich daneben
 function nextDeadlineCard() {
-  const items = deadlineItems();
-  if (!items.length) return `<div class="card muted">Keine Fristen in Sicht.</div>`;
   const today = iso(new Date());
+  const items = state.todos
+    .filter((t) => ["klausur", "abgabe"].includes(t.type) && !t.done && t.date && t.date >= today)
+    .sort((a, b) => a.date.localeCompare(b.date) || String(a.time || "99:99").localeCompare(String(b.time || "99:99")));
+  if (!items.length) return `<div class="card muted">Keine Klausur oder Abgabe in Sicht.</div>`;
   const slides = items.map((t) => {
     const days = Math.round((parseIso(t.date) - parseIso(today)) / 86400000);
     const big = days === 0 ? "Heute" : days === 1 ? "Morgen" : String(days);
@@ -480,7 +475,7 @@ function nextDeadlineCard() {
     </button>`;
   }).join("");
   return `<div class="dl-wrap"><div class="dl-strip" id="dlStrip">${slides}</div>${items.length > 1
-    ? `<div class="dl-ctrl"><button class="btn ghost dl-nav" data-act="dlgo" data-v="-1" aria-label="Vorherige Frist">‹</button><span class="muted dl-count">1 / ${items.length}</span><button class="btn ghost dl-nav" data-act="dlgo" data-v="1" aria-label="Nächste Frist">›</button></div>`
+    ? `<div class="dl-ctrl"><button class="btn ghost dl-nav" data-act="dlgo" data-v="-1" aria-label="Vorherige Frist">‹</button><span class="muted dl-count"></span><button class="btn ghost dl-nav" data-act="dlgo" data-v="1" aria-label="Nächste Frist">›</button></div>`
     : ""}</div>`;
 }
 // Schrittweite zwischen zwei Fristkarten (Kartenbreite plus Abstand)
@@ -499,8 +494,18 @@ function hookDeadlineStrip() {
   const s = document.getElementById("dlStrip");
   if (!s || s._dlHooked) return;
   s._dlHooked = true;
-  const later = () => setTimeout(() => dlCount(s), 260);
-  ["scrollend", "touchend", "pointerup", "wheel", "keyup"].forEach((ev) => s.addEventListener(ev, later, { passive: true }));
+  // Position über Neuaufbauten hinweg halten (z. B. nach dem Abhaken einer Aufgabe)
+  if (ui.dlScroll) s.scrollLeft = ui.dlScroll;
+  const sync = () => {
+    ui.dlScroll = s.scrollLeft;
+    dlCount(s);
+  };
+  ["scroll", "scrollend", "touchend", "pointerup", "wheel", "keyup"].forEach((ev) => s.addEventListener(ev, sync, { passive: true }));
+  // Manche Browser liefern für Elemente keine Scroll-Ereignisse: leichtes Nachfassen, solange die Leiste steht
+  const tick = setInterval(() => {
+    if (!s.isConnected) clearInterval(tick);
+    else sync();
+  }, 500);
   dlCount(s);
 }
 function rueckRange(v) {
