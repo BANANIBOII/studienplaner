@@ -1721,6 +1721,14 @@ mark { background: color-mix(in srgb, var(--accent) 32%, transparent); color: in
 /* Einzelne Einträge in „Alle Einträge“: eine Zeile oder mit Zusatzzeile */
 .tr-toggle { flex: none; min-width: 30px; padding: 0 6px; line-height: 1; opacity: .7; }
 
+/* Gruppen im Kalender (Klausuren, Abgaben, To-Dos) ein- und ausklappen */
+.cal-group { display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.cal-group > span:first-child { flex: 1 1 auto; min-width: 0; }
+.cal-group .count { font-size: 12px; font-weight: 600; color: var(--muted); }
+.cal-group .chev { font-style: normal; font-size: 12px; opacity: .7; transition: transform .2s ease; }
+.cal-group.closed .chev { opacity: .9; }
+.cal-group:active { opacity: .7; }
+
 /* Buttons haben überall dieselbe Form – auch dort, wo ein Design-Preset Pillen vorsah */
 button.btn, .btn.btn-sm, body.look-m3 .btn { border-radius: 999px; }
 

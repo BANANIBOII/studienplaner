@@ -1245,9 +1245,15 @@ function viewCal() {
   const openCount = state.todos.filter((t) => !t.done).length;
   const chip = (v, label) => `<button class="btn ${fType === v ? "" : "ghost"}" data-act="calfilter" data-v="${v}">${label}</button>`;
   const types = fType === "alle" ? ["klausur", "abgabe", "todo"] : [fType];
+  // Gruppen (Klausuren, Abgaben, To-Dos) lassen sich als Ganzes ein- und ausklappen
+  const folded = ui.calFolded || {};
   const body = types.map((ty) => {
     const arr = items.filter((t) => t.type === ty);
-    return arr.length ? `<h4>${CAT_LABEL[ty] || ty}</h4>${arr.map(todoRow).join("")}` : "";
+    if (!arr.length) return "";
+    const closed = !!folded[ty];
+    return `<h4 class="cal-group${closed ? " closed" : ""}" data-act="calgroup" data-v="${ty}" role="button" tabindex="0" aria-expanded="${closed ? "false" : "true"}" title="${closed ? "Ausklappen" : "Einklappen"}">
+      <span>${CAT_LABEL[ty] || ty}</span><span class="count">${arr.length}</span><i class="chev">${closed ? "▸" : "▾"}</i></h4>
+      ${closed ? "" : arr.map(todoRow).join("")}`;
   }).join("");
   const allCard = `<div class="card">
     <div class="row" style="justify-content:space-between;margin-bottom:10px"><h3 style="margin:0">Alle Einträge</h3><span class="count">${openCount} offen</span></div>

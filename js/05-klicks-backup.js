@@ -690,6 +690,14 @@ document.addEventListener("click", async (e) => {
       render();
       break;
     }
+    case "calgroup": {
+      const ty = el.dataset.v;
+      const fold = { ...(ui.calFolded || {}) };
+      if (fold[ty]) delete fold[ty]; else fold[ty] = true;
+      ui.calFolded = fold;
+      render();
+      break;
+    }
     case "dlgo": dlScroll(Number(el.dataset.v) || 1); break;
     case "presetsave": {
       const name = await appPrompt("Name für dieses Design:");
