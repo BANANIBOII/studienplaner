@@ -471,10 +471,11 @@ function linkItemHTML(c) {
     <div class="row" style="gap:4px;justify-content:flex-end"><button class="btn ghost" data-act="cardedit" data-id="${c.id}">${ICON.edit}</button></div>
   </div>`;
 }
-// Ohne Bearbeitungsmodus: einfache Reihe der Karten
+// Ohne Bearbeitungsmodus: einfache Reihe der Karten.
+// Die Klappe braucht eine Kartenfläche, damit Kopf und Inhalt eine Einheit bilden.
 function linksFlow() {
   const cards = state.cards || [];
-  return `<div class="linkgrid">${cards.map(linkItemHTML).join("")}</div>`;
+  return `<div class="card"><div class="linkgrid">${cards.map(linkItemHTML).join("")}</div></div>`;
 }
 // Im Layout: jede Karte als eigene Kachel
 function linksItems() {
