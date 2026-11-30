@@ -1817,6 +1817,15 @@ function applyPendingImport() {
   closeModal();
 }
 
-// KI-Chat: Verlauf aktualisieren, wenn die App wieder sichtbar wird und regelmäßig (Sync zwischen Geräten)
-document.addEventListener("visibilitychange", () => { if (!document.hidden && session) kiChatLoad(); });
-setInterval(() => { if (!document.hidden && session) kiChatLoad(); }, 60000);
+// KI-Chat: Verlauf aktualisieren, wenn die App wieder sichtbar wird und regelmäßig (Sync zwischen Geräten).
+// Der Verlauf kann bis zu 200 Nachrichten groß sein – deshalb höchstens alle zwei Minuten und
+// nicht bei jedem Reiterwechsel, sonst kostet das unnötig Supabase-Egress.
+let kiChatSyncAt = 0;
+function kiChatSync() {
+  if (document.hidden || !session) return;
+  if (Date.now() - kiChatSyncAt < 120000) return;
+  kiChatSyncAt = Date.now();
+  kiChatLoad();
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) kiChatSync(); });
+setInterval(kiChatSync, 300000);

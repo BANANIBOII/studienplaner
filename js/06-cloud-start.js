@@ -58,6 +58,7 @@ async function cloudSignIn(email, password) {
 async function cloudSignOut() {
   await sb.auth.signOut();
   session = null;
+  forgetRemote();
   setStatus("lokal");
   render();
 }
@@ -260,16 +261,38 @@ function conflictSection() {
 
 // Papierkorb reist mit; der Rückgängig-Verlauf bleibt auf diesem Gerät (nur im Arbeitsspeicher)
 const docForCloud = (s) => { const d = syncable(s); delete d.history; delete d.future; return d; };
+
+// ---------- Sparsamer Abruf ----------
+// Der Minuten-Abgleich hat bisher jedes Mal das komplette Dokument geholt. Bei Mitschriften sind
+// das schnell ein paar hundert KB pro Minute – das allein kann mehrere GB Egress im Monat kosten.
+// Jetzt wird zuerst nur der Zeitstempel gelesen (winzig); das Dokument kommt nur, wenn sich auf
+// dem Server wirklich etwas geändert hat. Der zuletzt gelesene Stand bleibt im Arbeitsspeicher.
+let remoteStamp = null;
+let remoteCache = null;
+let remoteOwner = null;
+function forgetRemote() { remoteStamp = null; remoteCache = null; remoteOwner = null; }
+async function pullRemoteDoc(userId) {
+  if (remoteOwner !== userId) forgetRemote();
+  const { data, error } = await sb.from("user_data").select("updated_at").eq("user_id", userId).maybeSingle();
+  if (error) throw error;
+  remoteOwner = userId;
+  if (!data) { remoteStamp = null; remoteCache = null; return null; }
+  const stamp = data.updated_at;
+  if (remoteCache && stamp && stamp === remoteStamp) return remoteCache;
+  const { data: full, error: ferr } = await sb.from("user_data").select("data").eq("user_id", userId).maybeSingle();
+  if (ferr) throw ferr;
+  remoteStamp = stamp;
+  remoteCache = full && full.data ? full.data : null;
+  return remoteCache;
+}
 async function cloudSync(opts) {
   if (!session) return;
   if (syncing) { syncAgain = true; return; }
   syncing = true;
   if (!(opts && opts.quiet)) setStatus("synchronisiere …");
   try {
-    const { data, error } = await sb.from("user_data").select("data").eq("user_id", session.user.id).maybeSingle();
-    if (error) throw error;
     const local = docForCloud(state);
-    const remote = data && data.data ? data.data : null;
+    const remote = await pullRemoteDoc(session.user.id);
     let merged = local;
     if (remote) {
       merged = mergeDocs(syncBase || {}, local, remote);
@@ -299,6 +322,12 @@ async function cloudSync(opts) {
         updated_at: new Date().toISOString(),
       });
       if (werr) throw werr;
+      // Was gerade geschrieben wurde, ist der neue Serverstand. Den Zeitstempel holen (winzig),
+      // damit der nächste Minuten-Lauf nicht wieder das ganze Dokument laden muss.
+      remoteOwner = session.user.id;
+      remoteCache = merged;
+      const { data: head, error: herr } = await sb.from("user_data").select("updated_at").eq("user_id", session.user.id).maybeSingle();
+      remoteStamp = (!herr && head && head.updated_at) || null;
     }
     const { history, future, trash, ...core } = merged;
     syncBase = JSON.parse(JSON.stringify(core));
