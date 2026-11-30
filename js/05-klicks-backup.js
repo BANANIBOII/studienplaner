@@ -272,6 +272,7 @@ document.addEventListener("click", async (e) => {
     case "kichatopt": kiChatSend(el.dataset.text); break;
     case "kichatanlegen": await kiChatAnlegen(el.dataset.id); break;
     case "kichatclear": await kiChatClear(); break;
+    case "kichatolder": await kiChatOlder(); break;
     case "kichatedit": kiChatEdit(el.dataset.id); break;
     case "kichatkal": kiChatKal(el.dataset.id); break;
     case "kichatretry": await kiChatRetry(el.dataset.id); break;
@@ -1028,7 +1029,15 @@ function kiFabSync() {
 
 // KI-Chat: Verlauf in der Tabelle ki_chat (nur eigene Zeilen), die Antworten kommen von der Funktion ki-chat
 let kiChatMsgs = [];
+// Vom Server kommen nur die letzten 15 Nachrichten; ältere werden beim Hochscrollen (oder per
+// Knopf) seitenweise nachgeladen. Der ganze Verlauf wäre bei jedem Abgleich zu viel Egress.
+const KI_PAGE = 15;
 let kiServerMsgs = [];
+let kiChatMore = true;        // evtl. gibt es noch ältere Nachrichten auf dem Server
+let kiChatMoreBusy = false;
+let kiChatLoadedOnce = false;
+const kiMsgTime = (m) => String((m && m.erstellt) || "");
+const kiSortMsgs = (a, b) => kiMsgTime(a).localeCompare(kiMsgTime(b)) || String(a.id).localeCompare(String(b.id));
 const DATUM_OK = /^\d{4}-\d{2}-\d{2}$/;
 let kiLastPaint = "";
 let kiChatBusy = false;
@@ -1044,11 +1053,12 @@ function kiChatHTML() {
     </form>
     <div style="text-align:right;margin-top:8px"><button type="button" class="btn ghost btn-sm" data-act="kichatclear">Verlauf löschen</button></div>`;
 }
-function kiChatPaint() {
+function kiChatPaint(keepScroll) {
   const box = document.getElementById("kiChatBox");
   if (!box) return;
   if (!session) { box.innerHTML = `<div class="muted">Zum Chatten bitte anmelden.</div>`; return; }
   let html = kiChatMsgs.length ? "" : `<div class="muted">Frag z. B. „Was ist heute fällig?“ oder sag „Erinnere mich jeden Montag um 8 Uhr an Wäsche“.</div>`;
+  if (kiChatMore && kiServerMsgs.length) html += `<div style="text-align:center;margin-bottom:2px"><button type="button" class="btn ghost btn-sm" data-act="kichatolder"${kiChatMoreBusy ? " disabled" : ""}>Ältere Nachrichten laden</button></div>`;
   const letzte = [...kiChatMsgs].reverse().find((m) => m.rolle !== "user");
   for (const m of kiChatMsgs) {
     const user = m.rolle === "user";
@@ -1079,26 +1089,77 @@ function kiChatPaint() {
     }
   }
   if (kiChatBusy) html += `<div class="muted">KI denkt nach …</div>`;
+  const h0 = box.scrollHeight, t0 = box.scrollTop;
   box.innerHTML = html;
-  box.scrollTop = box.scrollHeight;
+  // Beim Nachladen älterer Nachrichten oben bleiben, statt ans Ende zu springen
+  box.scrollTop = keepScroll ? t0 + Math.max(0, box.scrollHeight - h0) : box.scrollHeight;
   const btn = document.getElementById("kiChatSendBtn");
   if (btn) btn.disabled = kiChatBusy;
 }
+// Angezeigte Liste aus geladenen + nicht gesendeten Nachrichten bauen und zeichnen
+function kiChatRefresh(keepScroll) {
+  kiChatMsgs = [...kiServerMsgs, ...kiUnsentGet().map((u) => ({ id: u.id, rolle: "user", text: u.text, fehler: u.fehler, unsent: true }))];
+  const sig = JSON.stringify(kiChatMsgs);
+  if (sig !== kiLastPaint || keepScroll) { kiLastPaint = sig; kiChatPaint(keepScroll); }
+  kiFabSync();
+}
 async function kiChatLoad() {
   if (sb && session) {
-    const { data, error } = await sb.from("ki_chat").select("id, rolle, text, optionen, vorschlag").eq("user_id", session.user.id).order("erstellt", { ascending: true }).order("id", { ascending: true }).limit(200);
-    if (!error) kiServerMsgs = data || [];
+    const { data, error } = await sb.from("ki_chat")
+      .select("id, rolle, text, optionen, vorschlag, erstellt")
+      .eq("user_id", session.user.id)
+      .order("erstellt", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(KI_PAGE);
+    if (!error) {
+      const newest = (data || []).slice().reverse();
+      const known = new Set(newest.map((m) => String(m.id)));
+      // Schon nachgeladene ältere Nachrichten behalten, solange sich die Fenster überschneiden.
+      // Kommen mehr als 15 neue Nachrichten dazu, beginnt die Liste neu (keine Lücke).
+      const overlap = newest.some((m) => kiServerMsgs.some((o) => String(o.id) === String(m.id)));
+      const older = kiChatLoadedOnce && overlap ? kiServerMsgs.filter((m) => !known.has(String(m.id))) : [];
+      kiServerMsgs = [...older, ...newest].sort(kiSortMsgs);
+      if (!kiChatLoadedOnce || !overlap) kiChatMore = newest.length >= KI_PAGE;
+      kiChatLoadedOnce = true;
+    }
   }
   // Erste Nutzung auf diesem Gerät: vorhandene Antworten gelten als gelesen
   if (!kiReadGet() && kiLastAnswer()) kiMarkRead();
-  kiChatMsgs = [...kiServerMsgs, ...kiUnsentGet().map((u) => ({ id: u.id, rolle: "user", text: u.text, fehler: u.fehler, unsent: true }))];
-  const sig = JSON.stringify(kiChatMsgs);
-  if (sig !== kiLastPaint) { kiLastPaint = sig; kiChatPaint(); }
-  kiFabSync();
+  kiChatRefresh(false);
+}
+// Ältere Nachrichten seitenweise nachladen: eine Seite statt des ganzen Verlaufs
+async function kiChatOlder() {
+  if (kiChatMoreBusy || !kiChatMore || !sb || !session) return;
+  const oldest = kiServerMsgs[0];
+  if (!oldest) return;
+  kiChatMoreBusy = true;
+  kiChatPaint(true);
+  let added = [];
+  try {
+    const { data, error } = await sb.from("ki_chat")
+      .select("id, rolle, text, optionen, vorschlag, erstellt")
+      .eq("user_id", session.user.id)
+      .lte("erstellt", oldest.erstellt)
+      .order("erstellt", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(KI_PAGE);
+    if (!error) {
+      const known = new Set(kiServerMsgs.map((m) => String(m.id)));
+      added = (data || []).filter((m) => !known.has(String(m.id))).reverse();
+      kiChatMore = !!added.length && (data || []).length >= KI_PAGE;
+    }
+  } finally {
+    kiChatMoreBusy = false;
+    if (added.length) kiServerMsgs = [...added, ...kiServerMsgs];
+    kiChatRefresh(true);
+  }
 }
 function kiChatOpen() {
   openModal(kiChatHTML());
   kiLastPaint = "";
+  const box = document.getElementById("kiChatBox");
+  // Ganz oben angekommen: ältere Nachrichten nachladen
+  if (box) box.addEventListener("scroll", () => { if (box.scrollTop < 48) kiChatOlder(); });
   kiChatPaint();
   kiChatLoad().then(kiMarkRead);
   setTimeout(() => document.querySelector('form[data-form="kichat"] textarea')?.focus(), 50);
