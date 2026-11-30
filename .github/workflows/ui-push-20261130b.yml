@@ -1,0 +1,25 @@
+name: ui-push-temp-b
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply UI patch
+        run: |
+          set -e
+          awk '/PATCH_GZ: \|/{flag=1; next} /^        run:/{flag=0} flag' .github/workflows/ui-push-20261130.yml | sed 's/^            //' > /tmp/ui.patch.b64
+          base64 -d /tmp/ui.patch.b64 | gzip -d > /tmp/ui.patch
+          git apply --check --unidiff-zero /tmp/ui.patch
+          git apply --unidiff-zero /tmp/ui.patch
+          git config user.name "BANANIBOII"
+          git config user.email "352151521+BANANIBOII@users.noreply.github.com"
+          git add features.css index.html js/02-ansichten.js js/03-einstellungen.js sw.js
+          if git diff --cached --quiet; then echo "Keine Aenderungen"; exit 0; fi
+          git commit -m "UI: Klappentitel nur einmal und Looks angeglichen" -m "Die Dashboard-Klappen zeigen den Bereichstitel nur noch in der Zusammenfassung; Mensa fuehrt innen nur das Datum, der Rueckblick als freie Kachel behaelt seine Ueberschrift. Glas und Material 3 teilen sich dieselbe Klappen-Geometrie, Material 3 ist auch bei Leisten, Hero, Link-Karten und Dialogen deckend." -m "Generated with Codebuff 🤖" -m "Co-Authored-By: Codebuff <noreply@codebuff.com>"
+          git push origin HEAD:main
