@@ -258,8 +258,8 @@ function conflictSection() {
   </div>`;
 }
 
-// Papierkorb und Verlauf sind Teil des Stands und reisen mit; für den gemeinsamen Stand zählen sie nicht
-const docForCloud = (s) => ({ ...syncable(s), history: s.history, future: s.future, trash: s.trash });
+// Papierkorb reist mit; der Rückgängig-Verlauf bleibt auf diesem Gerät (nur im Arbeitsspeicher)
+const docForCloud = (s) => { const d = syncable(s); delete d.history; delete d.future; return d; };
 async function cloudSync(opts) {
   if (!session) return;
   if (syncing) { syncAgain = true; return; }
@@ -273,6 +273,9 @@ async function cloudSync(opts) {
     let merged = local;
     if (remote) {
       merged = mergeDocs(syncBase || {}, local, remote);
+      // Alte Fassungen in der Cloud enthielten den Verlauf: beim nächsten Schreiben mit aufräumen
+      delete merged.history;
+      delete merged.future;
       merged.updatedAt = Math.max(local.updatedAt || 0, remote.updatedAt || 0);
       if (!sameVal(merged, local)) {
         // Während des Abrufs hat sich hier etwas geändert: erst den neuen Stand abgleichen

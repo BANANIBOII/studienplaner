@@ -539,8 +539,6 @@ function defaultState() {
     modules: {},
     todos: [],
     trash: [],
-    history: [],
-    future: [],
     cards: [],
     settings: { dark: true, weekend: false, semester: "WiSe 2026/27", colors: { dark: {}, light: {} }, plan: { ...PLAN_DEFAULTS }, presets: [], dayStart: 7, dayEnd: 20, zoomY: 1, autoRange: false, dash: { zoomY: 1, grid: "", now: "" } },
     updatedAt: 0,
@@ -612,9 +610,11 @@ function normalize(s) {
   };
   applyDevice(out.settings);
   out.trash = (out.trash || []).filter((x) => x.deletedAt >= Date.now() - TRASH_DAYS * 86400000);
-  out.history = out.history || [];
+  // Der Rückgängig-Verlauf gehört nicht mehr in den Stand: er liegt nur im Arbeitsspeicher
+  // (siehe histStack). Alte Stände mit Verlauf werden dadurch beim Laden kleiner.
+  delete out.history;
+  delete out.future;
   out.cards = out.cards || [];
-  out.future = out.future || [];
   out.settings.presets = out.settings.presets || [];
   for (const m of Object.values(out.modules)) {
     m.topics = m.topics || [];
@@ -664,7 +664,7 @@ function readStands() {
 // Sicherung ohne Rückgängig-Verlauf: der Verlauf gehört nicht in die Sicherung und war
 // der Grund, warum fünf Stände den Speicher sprengten. Beim Zurückholen startet er neu.
 function standData() {
-  return JSON.stringify({ ...state, history: [], future: [] });
+  return JSON.stringify(state);
 }
 // Wie viel Platz alle Sicherungen zusammen bekommen dürfen: genug für die letzten 5 Stände,
 // aber nie mehr als ein paar MB. So fliegen alte, unnötig große Stände von selbst raus.
@@ -710,9 +710,69 @@ function storeStand(reason, force) {
     }
   }
 }
+// ---------- Alte Daten einmalig aufräumen ----------
+// Früher lag der Rückgängig-Verlauf im gespeicherten Stand und damit in jeder der fünf lokalen
+// Sicherungen: das waren bis zu 20 Vollkopien pro Sicherung und der Grund für QuotaExceededError.
+// Der Verlauf lebt jetzt nur im Arbeitsspeicher; hier fliegen die alten Kopien einmal raus.
+function stripUndoCopy(obj) {
+  let changed = false;
+  for (const k of ["history", "future"]) {
+    if (obj && Object.prototype.hasOwnProperty.call(obj, k)) { delete obj[k]; changed = true; }
+  }
+  return changed;
+}
+function cleanLegacyData() {
+  // 1) der eigene Stand
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) {
+      const obj = JSON.parse(raw);
+      if (stripUndoCopy(obj)) localStorage.setItem(LS_KEY, JSON.stringify(obj));
+    }
+  } catch (err) { console.error("Altdaten im eigenen Stand", err); }
+  // 2) die lokalen Sicherungen
+  try {
+    let changed = false;
+    const slim = [];
+    for (const st of readStands()) {
+      if (!st || typeof st.data !== "string") { changed = true; continue; }
+      try {
+        const obj = JSON.parse(st.data);
+        if (stripUndoCopy(obj)) { st.data = JSON.stringify(obj); changed = true; }
+        slim.push(st);
+      } catch (err) { changed = true; console.error("Alter Stand unlesbar", err); }
+    }
+    if (changed) {
+      try {
+        localStorage.setItem(STAND_LS, JSON.stringify(slim.length ? fitStands(slim) : []));
+      } catch (err) {
+        // Passt selbst das nicht: alte Sicherungen opfern, der neue Stand kommt gleich danach
+        console.error("Alte Sicherungen zu groß", err);
+        try { localStorage.removeItem(STAND_LS); } catch (_) {}
+      }
+    }
+  } catch (err) { console.error("Alte Sicherungen aufräumen", err); }
+  // 3) die Kopie von vor dem letzten Abgleich
+  try {
+    const key = "studienplaner-vor-abgleich";
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const obj = JSON.parse(raw);
+      if (stripUndoCopy(obj)) localStorage.setItem(key, JSON.stringify(obj));
+    }
+  } catch (err) {
+    console.error("Alte Abgleich-Kopie entfernt", err);
+    try { localStorage.removeItem("studienplaner-vor-abgleich"); } catch (_) {}
+  }
+}
+cleanLegacyData();
 storeStand("Start", true);
 
-// Verlauf für Rückgängig: Momentaufnahme ohne Verlauf und Zeitstempel
+// Verlauf für Rückgängig: nur im Arbeitsspeicher, damit weder der Stand noch die Sicherungen
+// mit bis zu 20 Vollkopien vollaufen (das war die Ursache der QuotaExceededError-Meldung).
+let histStack = [];
+let futStack = [];
+// Momentaufnahme ohne Verlauf und Zeitstempel
 const snapshot = () => JSON.stringify({ ...syncable(state), history: undefined, future: undefined, updatedAt: undefined });
 let lastSnap = snapshot();
 
@@ -747,8 +807,8 @@ function commit() {
   if (lastSnap !== snap) {
     histMeta = [...histMeta, { label: diffLabel(lastSnap, snap), tab: ui.tab, modOpen: ui.modOpen || null, ts: Date.now() }].slice(-HISTORY_MAX);
     futMeta = [];
-    state.history = [...(state.history || []), lastSnap].slice(-HISTORY_MAX);
-    state.future = [];
+    histStack = [...histStack, lastSnap].slice(-HISTORY_MAX);
+    futStack = [];
     lastSnap = snap;
     state.updatedAt = Date.now();
     saveLocal();
@@ -775,9 +835,9 @@ function undo() {
     render();
     return;
   }
-  const hist = state.history || [];
+  const hist = histStack;
   if (!hist.length) return;
-  const fut = [...(state.future || []), lastSnap].slice(-HISTORY_MAX);
+  const fut = [...futStack, lastSnap].slice(-HISTORY_MAX);
   const prev = hist[hist.length - 1];
   const meta = lastData;
   if (meta) {
@@ -788,8 +848,8 @@ function undo() {
     showToast(`Rückgängig: ${meta.label} · Zu: ${TAB_NAMES[ui.tab] || ui.tab}`, 9000);
   }
   state = normalize(JSON.parse(prev));
-  state.history = hist.slice(0, -1);
-  state.future = fut;
+  histStack = hist.slice(0, -1);
+  futStack = fut;
   state.updatedAt = Date.now();
   lastSnap = snapshot();
   saveLocal();
@@ -798,15 +858,15 @@ function undo() {
 }
 
 function redo() {
-  const fut = state.future || [];
+  const fut = futStack;
   if (!fut.length) return;
-  const hist = [...(state.history || []), lastSnap].slice(-HISTORY_MAX);
+  const hist = [...histStack, lastSnap].slice(-HISTORY_MAX);
   const next = fut[fut.length - 1];
   const m = futMeta[futMeta.length - 1];
   if (m) { futMeta = futMeta.slice(0, -1); histMeta = [...histMeta, m]; }
   state = normalize(JSON.parse(next));
-  state.history = hist;
-  state.future = fut.slice(0, -1);
+  histStack = hist;
+  futStack = fut.slice(0, -1);
   state.updatedAt = Date.now();
   lastSnap = snapshot();
   saveLocal();
@@ -1222,8 +1282,8 @@ function renderNow() {
   }
   document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === ui.tab));
   placeTabPill();
-  document.querySelectorAll('[data-act="undo"]').forEach((b) => (b.disabled = !((state.history || []).length || layHist.length)));
-  document.querySelectorAll('[data-act="redo"]').forEach((b) => (b.disabled = !(state.future || []).length));
+  document.querySelectorAll('[data-act="undo"]').forEach((b) => (b.disabled = !(histStack.length || layHist.length)));
+  document.querySelectorAll('[data-act="redo"]').forEach((b) => (b.disabled = !futStack.length));
   const views = {
     dashboard: viewDashboard,
     stundenplan: viewPlan,

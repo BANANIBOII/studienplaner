@@ -708,7 +708,8 @@ document.addEventListener("click", async (e) => {
     case "resetall": {
       if (!(await appConfirm("Wirklich ALLE Daten zurücksetzen? Stundenplan, Protokolle, To-Dos, Karten und Papierkorb werden gelöscht."))) break;
       if (!(await appConfirm("Letzte Warnung. Das lässt sich nur mit „Rückgängig“ wieder herstellen. Jetzt zurücksetzen?"))) break;
-      state = { ...defaultState(), history: state.history || [] };
+      // Der Rückgängig-Verlauf bleibt im Arbeitsspeicher (histStack) und wird von commit() gefüllt
+      state = defaultState();
       commit(); break;
     }
 
@@ -1736,8 +1737,8 @@ function restoreLocalStand(t) {
   }
   const cur = snapshot();
   state = normalize(parsed);
-  state.history = [...(state.history || []), cur].slice(-HISTORY_MAX);
-  state.future = [];
+  histStack = [...histStack, cur].slice(-HISTORY_MAX);
+  futStack = [];
   state.updatedAt = Date.now();
   lastSnap = snapshot();
   saveLocal();
