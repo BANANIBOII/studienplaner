@@ -1729,6 +1729,8 @@ button.btn, .btn.btn-sm, body.look-m3 .btn { border-radius: 999px; }
 .dl-strip {
   display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory;
   scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px;
+  /* am Ende der Leiste nicht an die Zurück-Geste des Browsers weiterreichen */
+  overscroll-behavior-x: contain;
 }
 .dl-strip::-webkit-scrollbar { display: none; }
 .dl-slide {
