@@ -16,15 +16,16 @@ Die Skripte sind klassische `<script>`-Dateien mit globalen Funktionen – keine
 - `js/02-ansichten.js` – Reiter Dashboard, Stundenplan, Kalender, Protokolle (inkl. Modul- und Themen-Detail)
 - `js/03-einstellungen.js` – Einstellungen-Ansicht (`viewSettings`), Modale, Layout, Themen
 - `js/04-gesten-kalender.js` – Gesten (Wischen/Scrub über die untere Leiste, Langdruck-Schnellmenü), Kalenderlogik
-- `js/05-klicks-backup.js` – Klick- und Formular-Handler, Backup/Import
+- `js/05-klicks-backup.js` – Klick- und Formular-Handler, KI-Chat (`ki*`), Backup/Import
 - `js/06-cloud-start.js` – Supabase-Start, Login, Sync, Push, Startlogik
 - `js/07-lerncoach.js` – Lerncoach, rein lokal berechnet
 - `sw.js` – Service Worker: Offline-Cache, Push- und Klick-Handler
+- `manifest.json`, `icon*.png`, `icon.svg` – PWA-Manifest und Icons
 - `config.js` – Supabase-URL und Anon-Key (echte Werte)
 
 ## Regeln
 
-1. **Cache-Versionen bei jeder Änderung an ausgelieferten Dateien hochzählen** (`index.html`, `styles.css`, `features.css`, `js/*.js`, `sw.js`), sonst liefern Handys die alte Datei: in `index.html` die betroffenen `?v=` (`styles.css?v=`, `features.css?v=`, `js?v=` – die Skripte werden gemeinsam versioniert) und in `sw.js` `const CACHE = "studienplaner-vNN"`. Reine Doku-Änderungen brauchen keine neue Version. Maßgeblich sind immer die Werte in `index.html` und `sw.js` – dort nachsehen, nicht raten.
+1. **Cache-Versionen bei jeder Änderung an ausgelieferten Dateien hochzählen** (`index.html`, `styles.css`, `features.css`, `js/*.js`, `sw.js`), sonst liefern Handys die alte Datei: in `index.html` die betroffenen `?v=` (`styles.css?v=`, `features.css?v=`, `js?v=` – die Skripte werden gemeinsam versioniert) und in `sw.js` `const CACHE = "studienplaner-vNN"`. Reine Doku-Änderungen brauchen keine neue Version. Maßgeblich sind immer die Werte in `index.html` und `sw.js` – dort nachsehen, nicht raten. Neue Dateien zusätzlich in die `FILES`-Liste in `sw.js` eintragen, sonst fehlen sie offline.
 2. **`config.js` nie verändern, ausgeben oder zum Testen benutzen.** Keine echten Supabase-Daten in Tests schreiben oder lesen.
 3. **Tests nur mit maskierter Kopie:**
 
@@ -35,7 +36,7 @@ Die Skripte sind klassische `<script>`-Dateien mit globalen Funktionen – keine
    python3 -m http.server 3000 --bind 0.0.0.0 --directory .tmp-test
    ```
 
-   Danach `.tmp-test` wieder löschen. Oft reicht die Syntaxprüfung:
+   Danach `.tmp-test` wieder löschen (steht in `.gitignore`, kommt also nicht versehentlich in einen Commit). Oft reicht die Syntaxprüfung:
 
    ```bash
    for f in js/*.js sw.js; do node --check "$f" || exit 1; done
