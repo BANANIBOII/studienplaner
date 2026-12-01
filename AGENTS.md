@@ -38,6 +38,27 @@ Die Skripte sind klassische `<script>`-Dateien mit globalen Funktionen – keine
 4. **Nichts davon kaputt machen:** Login/Sync, Kalender, Push, Layout, normales Tippen auf die Reiter und das Langdruck-Schnellmenü müssen weiter funktionieren. Kein `render()` unter dem Finger – dafür gibt es `renderNow()`.
 5. Im bestehenden Stil bleiben: deutsche Texte, keine Frameworks, keine neuen Abhängigkeiten ohne echten Bedarf, kleine gezielte Änderungen.
 
+## Arbeitsweise
+
+- Minimal-invasiv: nur ändern, was die Aufgabe verlangt – keine Umbauten „nebenbei“.
+- Bestehende Funktionen, Helfer und Muster nutzen statt Neues zu erfinden (globale Funktionen, `ICON`, `renderNow()`, vorhandene CSS-Klassen).
+- Keine Features auf Vorrat, keine Abstraktionen, Optionen oder Abhängigkeiten ohne konkreten Bedarf.
+- Bei größeren Änderungen vorher kurz den Plan nennen; bei Unklarheit fragen statt raten.
+- Nach der Änderung prüfen, ob sie das Problem wirklich löst – nicht nur, ob sie fehlerfrei lädt. Die Prüfung aus Regel 3 genügt meist; keine Test-Skripte auf Vorrat.
+- Toten Code oder eine Abhängigkeit nur entfernen, wenn die Änderung ihn ohnehin berührt.
+
+## Review
+
+Wenn die aktuellen Änderungen geprüft werden sollen:
+
+1. Fehler und Randfälle – vor allem Gesten und Reiterwechsel, leere Daten, abgebrochene Anfragen.
+2. Sicherheit – `config.js` unverändert, keine Zugangsdaten in Code oder Logs, Nutzereingaben weiter escaped.
+3. Funktioniert noch, was nicht zur Aufgabe gehörte: Login/Sync, Kalender, Push, Layout, normales Tippen und Langdruck-Schnellmenü.
+4. Cache-Versionen in `index.html` und `sw.js` mitgezogen – sonst kommt die Änderung nicht aufs Handy.
+5. Duplikate, unnötiger Code, Abweichungen von den bestehenden Mustern.
+
+Antwort in drei Gruppen: **muss behoben werden / sollte verbessert werden / kann ignoriert werden**, jeweils mit konkretem, kleinem Fix.
+
 ## Veröffentlichen
 
 `main` ist live; ein Push löst den GitHub-Pages-Build aus. Im Cloud-Chat gibt es keine Git-Zugangsdaten für `origin`, deshalb läuft das Veröffentlichen über die GitHub-Integration (Datei-Commit auf `main`) oder – bei vielen Änderungen – über einen temporären Actions-Workflow, der die Dateien patcht, pusht und danach wieder gelöscht wird.
