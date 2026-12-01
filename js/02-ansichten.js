@@ -204,6 +204,31 @@ function dashFoldHTML(key, title, body) {
     ${body}
   </details>`;
 }
+// Aufgeklappte Bereiche, die nicht ganz ins Bild passen, unter die obere Leiste holen.
+// Das gilt am Handy und am Computer; der Titel steht dort schon in der Leiste.
+document.addEventListener("click", (e) => {
+  const sum = e.target && e.target.closest ? e.target.closest(".dash-fold > summary") : null;
+  if (!sum) return;
+  const d0 = sum.parentElement;
+  const id = d0.id;
+  // Zustand schon vor dem Umschalten merken: ein render() in den nächsten Millisekunden
+  // (z. B. Mensa-Abruf) baut die Klappe sonst wieder zu.
+  const key = id.replace(/^dashFold-/, "");
+  if (key) dashFold[key] = !d0.open;
+  setTimeout(() => {
+    // Nach einem Neuzeichnen gibt es ein neues <details>; über die ID wiederfinden.
+    const d = document.getElementById(id);
+    if (!d || !d.open) return;
+    const shown = (el) => !!el && getComputedStyle(el).display !== "none";
+    const bar = document.querySelector(".topbar");
+    const tab = document.querySelector(".tabbar");
+    const offset = (shown(bar) ? bar.getBoundingClientRect().height : 0) + 8;
+    const limit = window.innerHeight - (shown(tab) ? tab.getBoundingClientRect().height : 0) - 8;
+    const r = d.getBoundingClientRect();
+    if (r.top >= offset - 1 && r.bottom <= limit) return;
+    window.scrollTo({ top: Math.max(0, r.top + window.scrollY - offset), behavior: "smooth" });
+  }, 300);
+}, true);
 
 // Am Handy sortierbare Abschnitte des Dashboards (die „Mehr“-Klappen bleiben ein Block)
 const MOBILE_SECTIONS = ["now", "plan", "todo", "count", "next", "ready", "coach", "more"];
@@ -217,6 +242,7 @@ window.addEventListener("resize", () => {
     dashWideNow = w;
     if (ui.tab === "dashboard") render();
   }
+  if (ui.tab === "dashboard" && typeof fitMensaCard === "function") fitMensaCard();
 });
 
 function viewDashboard() {
@@ -237,6 +263,7 @@ function viewDashboard() {
   </div>`;
 
   // Karten: Stundenplan heute, To-Dos, Countdown, Links. Ohne Layout-Bearbeitung wie bisher.
+  const isPhone = window.innerWidth < 800;
   const planCard = `<div class="card">
       <div class="row" style="justify-content:space-between"><h3 style="margin:0">${iso(dashDay(now)) === iso(now) ? "Heute im Stundenplan" : "Stundenplan"}</h3>
         <button class="btn ghost menu-btn" data-act="dashmenu" title="Einstellungen">${ICON.more}</button></div>
@@ -255,13 +282,15 @@ function viewDashboard() {
       </div>`;
   const countCard = countdownBlock();
   const linksCard = linksFlow();
-  const mensaCard = mensaCardHTML();
+  // Im freien Layout sind Mensa und Rückblick eigene Kacheln mit eigenem Titel; in der Klappe reicht die Zusammenfassung.
+  const savedDash = !!(state.settings.layouts && state.settings.layouts.dash && Object.keys(state.settings.layouts.dash).length);
+  const freeDash = !isPhone && (ui.layEdit || savedDash);
+  const mensaCard = mensaCardHTML(!freeDash);
   const nextCard = nextDeadlineCard();
-  const rueckCard = rueckblickCard();
+  const rueckCard = rueckblickCard(!freeDash);
   const nowCard = nowLectureHTML(now);
   const coachCard = lerncoachHTML();
   const cockpitCard = cockpitHTML();
-  const isPhone = window.innerWidth < 800;
   const isWide = window.innerWidth >= 1200;
   // Mensa, Rückblick und Links sind einzeln aufklappbar statt hinter einem Sammelknopf
   const moreHTML = `<div class="sec-title" style="margin-top:22px">Mehr</div><div class="dash-folds">
@@ -1585,7 +1614,7 @@ function viewModuleDetail(name) {
   return `<div class="mod-head">
       <div class="row">
         <button class="btn ghost back-btn" data-act="mback" title="Zurück">${ICON.back}</button>
-        <div class="grow"><div class="mod-title" style="color:${m.color}">${esc(name)}</div>
+        <div class="grow"><div class="mod-title mod-title-main" style="color:${m.color}">${esc(name)}</div>
           <div class="muted">${done} von ${total} Themen fertig${m.archived ? " · archiviert" : ""}${GRADE_OK(m.grade) ? ` · Note ${fmtGrade(m.grade)}` : ""}</div></div>
         <button class="btn ghost menu-btn" data-act="mmenu" data-m="${n}" title="Optionen">${ICON.more}</button>
       </div>

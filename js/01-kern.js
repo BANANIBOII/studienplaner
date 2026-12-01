@@ -471,10 +471,11 @@ function linkItemHTML(c) {
     <div class="row" style="gap:4px;justify-content:flex-end"><button class="btn ghost" data-act="cardedit" data-id="${c.id}">${ICON.edit}</button></div>
   </div>`;
 }
-// Ohne Bearbeitungsmodus: einfache Reihe der Karten
+// Ohne Bearbeitungsmodus: einfache Reihe der Karten.
+// Die Klappe braucht eine Kartenfläche, damit Kopf und Inhalt eine Einheit bilden.
 function linksFlow() {
   const cards = state.cards || [];
-  return `<div class="linkgrid">${cards.map(linkItemHTML).join("")}</div>`;
+  return `<div class="card"><div class="linkgrid">${cards.map(linkItemHTML).join("")}</div></div>`;
 }
 // Im Layout: jede Karte als eigene Kachel
 function linksItems() {
@@ -1277,6 +1278,12 @@ function render() {
   }
   renderNow();
 }
+// Ein Ort für „obere Leiste sichtbar“: Inhalts-Titel richten sich danach (CSS: body.topbar-on).
+function syncTopbarClass() {
+  const bar = document.querySelector(".topbar");
+  document.body.classList.toggle("topbar-on", !!bar && getComputedStyle(bar).display !== "none");
+}
+window.addEventListener("resize", syncTopbarClass);
 function renderNow() {
   applyPendingSwipe();
   syncHistoryNav();
@@ -1286,6 +1293,7 @@ function renderNow() {
   // Mit Cloud-Sync: ohne Anmeldung sieht man nur das Login-Fenster
   const locked = cloudConfigured() && (!authChecked || !session);
   document.body.classList.toggle("locked", locked);
+  syncTopbarClass();
   if (locked) {
     document.getElementById("app").innerHTML = authChecked ? loginScreen() : "";
     ui.anim = null;
@@ -1330,8 +1338,8 @@ function renderNow() {
   // Kopfzeile: zeigt den Titel der Seite (oder des geöffneten Bereichs)
   const headEl = document.querySelector(".topbar h1");
   if (headEl) {
-    const sub = ui.tab === "einstellungen" && ui.setPage && SETTINGS_LIST.find((x) => x.k === ui.setPage);
-    headEl.textContent = ui.tab === "protokolle" && ui.modOpen ? ui.modOpen : sub ? sub.t : (TAB_NAMES[ui.tab] || "Studienplaner");
+    const subTitle = typeof currentSettingsTitle === "function" ? currentSettingsTitle() : "";
+    headEl.textContent = ui.tab === "protokolle" && ui.modOpen ? ui.modOpen : subTitle || (TAB_NAMES[ui.tab] || "Studienplaner");
   }
   const subEl = document.querySelector(".topbar-sub");
   if (subEl) subEl.textContent = topbarSub();
@@ -1354,6 +1362,7 @@ function renderNow() {
   }
   document.querySelectorAll(".lay-btn").forEach((b) => b.classList.toggle("on", ui.layEdit));
   if (ui.tab === "dashboard") loadMensa(false);
+  if (ui.tab === "dashboard" && typeof fitMensaCard === "function") fitMensaCard();
   if (ui.dayPop) openDayModal(ui.dayPop);
   if (ui.tab === "stundenplan" && !ui.layEdit) fitPlan();
   // Stundenplan: Eintragskarte als eigenes Fenster

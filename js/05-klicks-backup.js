@@ -344,7 +344,7 @@ document.addEventListener("click", async (e) => {
     case "pushon": enablePush(); break;
     case "pushoff": disablePush(); break;
     case "pushtest": pushTest(el.dataset.kind); break;
-    case "setopen": ui.setPage = el.dataset.k; ui.nfOnly = null; render(); break;
+    case "setopen": ui.setPage = el.dataset.k; ui.nfOnly = null; render(); window.scrollTo(0, 0); break;
     case "headset": state.settings.planHead = el.dataset.v; commit(); break;
     case "zoomstep": {
       const z = el.dataset.v === "reset" ? 1 : (state.settings.zoomY || 1) + Number(el.dataset.v);
@@ -352,7 +352,7 @@ document.addEventListener("click", async (e) => {
       commit();
       break;
     }
-    case "setback": ui.setPage = null; ui.nfOnly = null; render(); break;
+    case "setback": ui.setPage = null; ui.nfOnly = null; render(); window.scrollTo(0, 0); break;
     case "qkkind": { const f = el.closest("form"); if (f) quickKind(f, el.dataset.v); break; }
     case "qkday": { const f = el.closest("form"); if (f) quickDays(f, el.dataset.v); break; }
     case "looksel": state.settings.look = el.dataset.v; saveDevice(); render(); break;
@@ -365,8 +365,9 @@ document.addEventListener("click", async (e) => {
       ui.nfOnly = el.dataset.k;
       if (ui.nfOnly === "log") ui.nfLog = undefined;
       render();
+      window.scrollTo(0, 0);
       break;
-    case "nfback": ui.nfOnly = null; render(); break;
+    case "nfback": ui.nfOnly = null; render(); window.scrollTo(0, 0); break;
     case "tedit": openTodoModal(id); break;
     case "todoedit": openTodoModal(id); break;
     case "todoopen": openTodoActions(id); break;
@@ -550,7 +551,7 @@ document.addEventListener("click", async (e) => {
       else if (k === "card") openCardModal(key);
       else if (k === "todo") openTodoModal(key);
       else if (k === "ev") openEventEdit(key);
-      else if (k === "set") { ui.tab = "einstellungen"; ui.setPage = key; ui.nfOnly = null; commit(); }
+      else if (k === "set") { ui.tab = "einstellungen"; ui.setPage = key; ui.nfOnly = null; commit(); window.scrollTo(0, 0); }
       break;
     }
     case "planTasks": {
@@ -888,6 +889,7 @@ document.addEventListener("change", async (e) => {
     state.settings.fontScale = Number(t.value);
     saveDevice();
     applyTheme();
+    if (typeof fitMensaCard === "function") fitMensaCard();
     return;
   }
   if (t.dataset.change === "icontag") {
