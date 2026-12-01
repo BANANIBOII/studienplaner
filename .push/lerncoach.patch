@@ -1,0 +1,393 @@
+diff --git a/features.css b/features.css
+index a12bdf6..a95e730 100644
+--- a/features.css
++++ b/features.css
+@@ -1386,6 +1386,13 @@ mark { background: color-mix(in srgb, var(--accent) 32%, transparent); color: in
+ 
+ /* Lerncoach */
+ .coach-focus { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 12px; margin-top: 10px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
++/* Lerncoach: Tagesziel und Verlauf oben in Reiter und Modul */
++.ch-wrap { margin-top: 12px; }
++.ch-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 14px; }
++.ch-head .muted { font-size: 12px; }
++.ch-goal { height: 6px; margin: 6px 0 10px; }
++.coach-badge { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; }
++.coach-badge .ready-pill { font-size: 10px; }
+ 
+ /* ===== Notizfenster: Themen antippen, Unklar-Punkte ===== */
+ .tchips { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 12px; }
+diff --git a/index.html b/index.html
+index 7d0f40e..cde29fe 100644
+--- a/index.html
++++ b/index.html
+@@ -39,7 +39,7 @@
+   <link rel="icon" href="icon.svg" type="image/svg+xml">
+   <link rel="apple-touch-icon" href="icon.svg">
+   <link rel="stylesheet" href="styles.css?v=19">
+-  <link rel="stylesheet" href="features.css?v=43">
++  <link rel="stylesheet" href="features.css?v=44">
+ </head>
+ <body>
+   <div id="splash"><img src="icon.svg" alt=""><b>Studienplaner</b></div>
+@@ -51,7 +51,7 @@
+       <button data-tab="dashboard"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg> Dashboard</button>
+       <button data-tab="stundenplan"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> Stundenplan</button>
+       <button data-tab="kalender"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> Kalender &amp; To-Dos</button>
+-      <button data-tab="protokolle"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg> Vorlesungs-Protokolle</button>
++      <button data-tab="protokolle"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/></svg> Lerncoach</button>
+     </nav>
+     <div class="side-tools">
+       <button class="side-tool" data-act="search" title="Suche" aria-label="Suche"><svg class="ic" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span>Suche</span></button>
+@@ -94,19 +94,19 @@
+     <button data-tab="dashboard"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Dashboard</span></button>
+     <button data-tab="stundenplan"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Stundenplan</span></button>
+     <button data-tab="kalender"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Kalender</span></button>
+-    <button data-tab="protokolle"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Protokolle</span></button>
++    <button data-tab="protokolle"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/></svg><span>Lerncoach</span></button>
+   </nav>
+ 
+   <div id="modalRoot"></div>
+ 
+   <script src="config.js"></script>
+   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+-  <script src="js/01-kern.js?v=64"></script>
+-  <script src="js/02-ansichten.js?v=64"></script>
+-  <script src="js/03-einstellungen.js?v=64"></script>
+-  <script src="js/04-gesten-kalender.js?v=64"></script>
+-  <script src="js/05-klicks-backup.js?v=64"></script>
+-  <script src="js/07-lerncoach.js?v=64"></script>
+-  <script src="js/06-cloud-start.js?v=64"></script>
++  <script src="js/01-kern.js?v=65"></script>
++  <script src="js/02-ansichten.js?v=65"></script>
++  <script src="js/03-einstellungen.js?v=65"></script>
++  <script src="js/04-gesten-kalender.js?v=65"></script>
++  <script src="js/05-klicks-backup.js?v=65"></script>
++  <script src="js/07-lerncoach.js?v=65"></script>
++  <script src="js/06-cloud-start.js?v=65"></script>
+ </body>
+ </html>
+diff --git a/js/01-kern.js b/js/01-kern.js
+index 770dab5..b16975b 100644
+--- a/js/01-kern.js
++++ b/js/01-kern.js
+@@ -541,7 +541,7 @@ function defaultState() {
+     todos: [],
+     trash: [],
+     cards: [],
+-    settings: { dark: true, weekend: false, semester: "WiSe 2026/27", colors: { dark: {}, light: {} }, plan: { ...PLAN_DEFAULTS }, presets: [], dayStart: 7, dayEnd: 20, zoomY: 1, autoRange: false, dash: { zoomY: 1, grid: "", now: "" } },
++    settings: { dark: true, weekend: false, semester: "WiSe 2026/27", colors: { dark: {}, light: {} }, plan: { ...PLAN_DEFAULTS }, presets: [], coachGoal: 3, dayStart: 7, dayEnd: 20, zoomY: 1, autoRange: false, dash: { zoomY: 1, grid: "", now: "" } },
+     updatedAt: 0,
+   };
+ }
+diff --git a/js/02-ansichten.js b/js/02-ansichten.js
+index a72a310..7b3fd0c 100644
+--- a/js/02-ansichten.js
++++ b/js/02-ansichten.js
+@@ -1433,11 +1433,12 @@ function gradeCardHTML(name, m) {
+   </div>`;
+ }
+ 
+-// ---------- Vorlesungs-Protokolle ----------
++// ---------- Lerncoach und Vorlesungs-Protokolle ----------
+ function viewModules() {
+   if (ui.modOpen && state.modules[ui.modOpen]) return viewModuleDetail(ui.modOpen);
+ 
+-  let h = `<h2 style="margin-bottom:14px">Vorlesungs-Protokolle</h2>
++  let h = `${coachCardHTML()}
++    <h4 style="margin:20px 0 8px">Module &amp; Protokolle</h4>
+     <div class="prot-search"><span aria-hidden="true">🔍</span><input id="modSearch" placeholder="Module und Mitschriften durchsuchen …" value="${esc(ui.modSearch)}"></div>`;
+   const q = ui.modSearch.trim().toLowerCase();
+   const allNames = Object.keys(state.modules).sort((a, b) => a.localeCompare(b, "de"));
+@@ -1510,6 +1511,7 @@ function cardHTML(name, dim) {
+     </div>
+     ${safeUrl(m.notebookUrl) ? `<div style="margin-top:8px"><button class="btn ghost btn-sm" data-act="nbopen" data-m="${enc(name)}">Notebook öffnen</button></div>` : ""}
+     <div class="progress"><div style="width:${pct}%;background:${m.color}"></div></div>
++    ${coachBadgeHTML(name)}
+   </div>`;
+ }
+ 
+@@ -1620,6 +1622,7 @@ function viewModuleDetail(name) {
+       </div>
+       <div class="progress"><div style="width:${pct}%;background:${m.color}"></div></div>
+     </div>
++    ${coachCardHTML(name)}
+     ${linksCardHTML(name, m)}
+     ${notebookCardHTML(name, m)}
+     ${gradeCardHTML(name, m)}
+diff --git a/js/03-einstellungen.js b/js/03-einstellungen.js
+index a021b64..29503db 100644
+--- a/js/03-einstellungen.js
++++ b/js/03-einstellungen.js
+@@ -77,6 +77,12 @@ function settingsPages() {
+       <p class="muted" style="margin-bottom:0">Bestehende Module behalten ihre Art. Wird eine Art gelöscht, bleibt ihr Name an alten Modulen sichtbar.</p>
+     </div>`];
+   }
++  // Lerncoach: Tagesziel für den Fortschritt im Coach und in den Protokollen
++  pages.coach = [`<div class="card"><h3>Tagesziel</h3>
++    <p class="muted" style="margin-top:0">Gezählt werden bewertete Auffrischungen und abgehakte Protokoll-Einträge. Der Fortschritt steht im Lerncoach-Reiter.</p>
++    ${btns([[1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"], [8, "8"]].map(([v, l]) => [String(v), l]), String(coachGoal()), "coachgoalset")}
++    <p class="muted" style="margin-bottom:0">Aktuell: <b>${coachGoal()} ${coachGoal() === 1 ? "Einheit" : "Einheiten"} pro Tag</b>. Das Ziel gilt auf allen Geräten.</p>
++  </div>`];
+   // Erscheinungsbild: Modus, Designs, Schrift, Farben
+   pages.darst = [
+     `<div class="card"><h3>Hell oder dunkel</h3>
+@@ -144,7 +150,7 @@ function settingsPages() {
+   pages.navi = [
+     `<div class="card"><h3>Startseite</h3>
+       <p class="muted" style="margin-top:0">Dieser Reiter wird beim Öffnen der App zuerst gezeigt. Nur auf diesem Gerät.</p>
+-      ${btns([["dashboard", "Dashboard"], ["stundenplan", "Stundenplan"], ["kalender", "Kalender"], ["protokolle", "Protokolle"], ["einstellungen", "Einstellungen"]], s.startTab || "dashboard", "startset")}</div>`,
++      ${btns([["dashboard", "Dashboard"], ["stundenplan", "Stundenplan"], ["kalender", "Kalender"], ["protokolle", "Lerncoach"], ["einstellungen", "Einstellungen"]], s.startTab || "dashboard", "startset")}</div>`,
+     `<div class="card"><h3>Reiterleiste</h3>
+       ${btns([["", "Automatisch"], ["left", "Links"], ["bottom", "Unten"]], s.navSide || "", "navset")}
+       <p class="muted" style="margin-bottom:0">Automatisch: links am PC, unten am Handy. Nur auf diesem Gerät.</p></div>`,
+@@ -355,6 +361,7 @@ const SET_ICON = {
+   stunden: ICON_SVG('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
+   benach: ICON_SVG('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z"/><path d="M10 20a2 2 0 0 0 4 0"/>'),
+   navi: ICON_SVG('<path d="M4 7h16M4 12h10M4 17h13"/>'),
++  coach: ICON_SVG('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/>'),
+   daten: ICON_SVG('<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/>'),
+   diagnose: ICON_SVG('<path d="M2.5 12h4l2.5-6.5 4 13 2.5-6.5h6"/>'),
+   wechsel: ICON_SVG('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15h5M12 13l2 2-2 2"/>'),
+@@ -365,6 +372,7 @@ const SETTINGS_LIST = [
+   { k: "stunden", t: "Stundenplan", d: "Semester, Stundenplan-Datei, Kopfzeile, Höhe", w: "stundenplan semester ics termine kopfzeile höhe zoom ferien feiertage vorlesungsfrei", col: "#0ea5e9" },
+   { k: "wechsel", t: "Semesterwechsel", d: "Altes Semester aufräumen, neues Semester anlegen", w: "semester wechsel neues semester archiv aufräumen alte termine fristen to-dos stichtag", col: "#f97316" },
+   { k: "arten", t: "Modul-Arten", d: "Vorlesung, Übung, Tutorium und eigene Arten", w: "art arten kategorie kategorien vorlesung übung tutorium praktikum seminar", col: "#14b8a6" },
++  { k: "coach", t: "Lerncoach", d: "Tagesziel für Auffrischungen und Einträge", w: "lerncoach tagesziel ziel auffrischung wiederholung serie streak", col: "#2dd4bf" },
+   { k: "benach", t: "Benachrichtigungen", d: "Module, Mensa, Fristen, Ruhezeit, Tests", w: "benachrichtigung mensa fristen modul ruhezeit test vorwarnzeit push", col: "#f59e0b" },
+   { k: "navi", t: "Bedienung", d: "Startseite, Reiterleiste, Werkzeuge", w: "bedienung startseite reiterleiste navigation haken werkzeuge rückgängig layout", col: "#8b5cf6" },
+   { k: "ki", t: "KI-Assistent", d: "Gemini-Key für Mensa, Erinnerungen und mehr", w: "ki ai gemini key schlüssel api assistent mensa erinnerung", col: "#6366f1" },
+@@ -568,7 +576,7 @@ function openModal(html) {
+   growFromTap(sheet);
+ }
+ // ---------- Nächste Frist (Countdown, groß) und Rückblick ----------
+-const TAB_NAMES = { dashboard: "Dashboard", stundenplan: "Stundenplan", kalender: "Kalender & To-Dos", protokolle: "Vorlesungs-Protokolle", einstellungen: "Einstellungen" };
++const TAB_NAMES = { dashboard: "Dashboard", stundenplan: "Stundenplan", kalender: "Kalender & To-Dos", protokolle: "Lerncoach", einstellungen: "Einstellungen" };
+ function rueckRange(v) {
+   const now = new Date();
+   const today = iso(now);
+diff --git a/js/05-klicks-backup.js b/js/05-klicks-backup.js
+index e94c04b..75f1995 100644
+--- a/js/05-klicks-backup.js
++++ b/js/05-klicks-backup.js
+@@ -198,7 +198,7 @@ document.addEventListener("click", async (e) => {
+     }
+     case "ncheck": {
+       const n = state.modules[m] && state.modules[m].notes.find((x) => x.id === id);
+-      if (n) { n.checked = !n.checked; commit(); }
++      if (n) { n.checked = !n.checked; if (n.checked) n.checkedAt = iso(new Date()); else delete n.checkedAt; commit(); }
+       break;
+     }
+     case "evcolor": {
+@@ -497,6 +497,8 @@ document.addEventListener("click", async (e) => {
+       break;
+     }
+     case "modgo": ui.tab = "protokolle"; ui.modOpen = state.modules[m] ? m : null; ui.topicOpen = null; render(); window.scrollTo(0, 0); break;
++    case "coachgo": ui.tab = "protokolle"; ui.modOpen = null; ui.topicOpen = null; render(); window.scrollTo(0, 0); break;
++    case "coachgoalset": state.settings.coachGoal = Math.max(1, Number(el.dataset.v) || 3); commit(); break;
+     case "mback": ui.modOpen = null; ui.topicOpen = null; render(); break;
+     case "mmenu": openModuleMenu(m); break;
+     case "mkind": openKindPicker(m); break;
+diff --git a/js/07-lerncoach.js b/js/07-lerncoach.js
+index 809a185..71e7b01 100644
+--- a/js/07-lerncoach.js
++++ b/js/07-lerncoach.js
+@@ -4,10 +4,12 @@
+ const LC_TAG = 86400000;
+ const WDH_TAGE = [3, 7, 21];
+ const WDH_MAX = 120;   // längstes Intervall in Tagen
+-// Aufgeklappt-Zustand der Auffrischungsliste, damit sie nach dem Neuaufbau offen bleibt
+-let coachWdhOpen = false;
++const COACH_TAGE = 14; // so viele Tage zeigt der Verlauf
++// Aufgeklappt-Zustand der Coach-Listen, damit sie nach dem Neuaufbau offen bleiben
++let coachOpen = {};
+ document.addEventListener("toggle", (e) => {
+-  if (e.target && e.target.id === "coachWdh") coachWdhOpen = e.target.open;
++  const id = (e.target && e.target.id) || "";
++  if (id.indexOf("coachFold-") === 0) coachOpen[id] = e.target.open;
+ }, true);
+ 
+ // Nur http(s)-Links zulassen (kein javascript: o. ä.)
+@@ -78,10 +80,11 @@ function wdhInterval(n) {
+ }
+ // Fällig ab dem Intervall, nicht nur am exakten Tag: Wer an Tag 3 nicht in die App
+ // schaut, bekommt die Notiz an Tag 4 nachgeholt statt sie zu verlieren.
+-function wiederholungen() {
++function wiederholungen(only) {
+   const today = iso(new Date());
+   const out = [];
+   for (const [name, m] of Object.entries(state.modules)) {
++    if (only && name !== only) continue;
+     for (const n of m.notes) {
+       if (!n.done && !(n.unklar || "").trim() && !noteUnklar(n).length) continue;
+       const base = wdhBasis(n);
+@@ -95,9 +98,10 @@ function wiederholungen() {
+ }
+ 
+ // Offene Wissenslücken über alle Module – jede Zeile einzeln, nicht die ganze Notiz
+-function unklarListe() {
++function unklarListe(only) {
+   const out = [];
+   for (const [name, m] of Object.entries(state.modules)) {
++    if (only && name !== only) continue;
+     for (const n of m.notes) {
+       for (const p of noteUnklar(n)) if (!p.done && p.text.trim()) out.push({ name, m, n, p });
+     }
+@@ -462,15 +466,18 @@ function cockpitHTML() {
+   </div>`;
+ }
+ 
+-// Dashboard-Karte „Lerncoach“
+-function lerncoachHTML() {
++// Lerncoach-Karte. Ohne Angabe für den Reiter (alle Module), mit Modulnamen für das Modul-Detail.
++function coachCardHTML(only) {
+   if (!Object.keys(state.modules).length) return "";
+-  const scores = lernScores();
++  const scores = only ? lernScores().filter((s) => s.name === only) : lernScores();
+   const focus = scores[0] || null;
+   const luecken = freieLuecken();
+-  const wdh = wiederholungen();
+-  const unklar = unklarListe();
++  const wdh = wiederholungen(only);
++  const unklar = unklarListe(only);
+   const fokusName = focus ? focus.name : "";
++  const readyList = pruefungsreife().filter((r) => !only || r.name === only);
++  const ready = readyList[0] || null;
++  const avg = readyList.length ? Math.round(readyList.reduce((n, r) => n + r.score, 0) / readyList.length) : 0;
+ 
+   const fokusBlock = focus
+     ? `<div class="coach-focus" style="border-left:6px solid ${focus.m.color}">
+@@ -479,9 +486,9 @@ function lerncoachHTML() {
+         <span>Empfehlung: ${focus.proTag} ${focus.proTag === 1 ? "Thema" : "Themen"} pro Tag bis zur Prüfung</span>
+         <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn" data-act="nbprompt" data-m="${enc(focus.name)}">Lern-Prompt kopieren</button><button class="btn ghost" data-act="lernplan" data-m="${enc(focus.name)}">Lernplan anlegen</button></div>
+       </div>`
+-    : `<div class="muted">Lege eine Klausur an (To-Do, Art „Klausur“, mit Modul). Dann zeige ich hier das dringendste Modul.</div>`;
++    : `<div class="muted">${only ? "Kein Klausurtermin für dieses Modul. Lege eine Klausur als To-Do an (Art „Klausur“, Modul wählen), dann rechnet der Coach damit." : "Lege eine Klausur an (To-Do, Art „Klausur“, mit Modul). Dann zeige ich hier das dringendste Modul."}</div>`;
+ 
+-  // Im Dashboard nur die ersten drei Zeilen, der Rest hinter „Mehr“ – sonst wird die Karte zu lang
++  // In Reiter und Modul nur die ersten drei Zeilen, der Rest hinter „Mehr“ – sonst wird die Karte zu lang
+   const lcMore = (rows, n = 3) => (rows.length > n
+     ? rows.slice(0, n).join("") + `<details class="coach-fold lc-more"><summary>Mehr <span class="fold-n">${rows.length - n}</span></summary>${rows.slice(n).join("")}</details>`
+     : rows.join(""));
+@@ -502,7 +509,8 @@ function lerncoachHTML() {
+       </div>`).join("") + (wdh.length > 8 ? `<div class="muted">… und ${wdh.length - 8} weitere</div>` : "")
+     : `<div class="muted">Heute steht nichts zur Auffrischung an.</div>`;
+ 
+-  const wdhFold = `<details class="coach-fold" id="coachWdh" ${coachWdhOpen ? "open" : ""}>
++  const wdhKey = "coachFold-wdh" + (only ? "-" + enc(only) : "-all");
++  const wdhFold = `<details class="coach-fold" id="${wdhKey}" ${coachOpen[wdhKey] ? "open" : ""}>
+     <summary>Zur Auffrischung${wdh.length ? ` <span class="fold-n">${wdh.length}</span>` : ""}</summary>
+     ${wdhBlock}
+   </details>`;
+@@ -515,8 +523,12 @@ function lerncoachHTML() {
+       </div>`))
+     : `<div class="muted">Keine offenen Wissenslücken. Trag im Notizfenster unter „Unklar“ ein, was du vertiefen willst.</div>`;
+ 
+-  return `<div class="card lerncoach">
+-    <h3 style="margin:0">Lerncoach</h3>
++  return `<div class="card ${only ? "coach-module" : "lerncoach"}">
++    <div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap">
++      <h3 style="margin:0">Lerncoach</h3>
++      ${only && ready ? `<span class="ready-pill" style="color:${ready.color};border-color:${ready.color}">${ready.status}</span>` : readyList.length ? `<span class="muted">Ø ${avg} % Prüfungsreife</span>` : ""}
++    </div>
++    ${coachBarsHTML(only)}
+     <div class="sec-title" style="margin-top:12px">Fokus heute</div>
+     ${fokusBlock}
+     <div class="sec-title" style="margin-top:14px">Freie Lernzeit heute</div>
+@@ -526,3 +538,86 @@ function lerncoachHTML() {
+     ${unklarBlock}
+   </div>`;
+ }
++
++// ---------- Tagesziel und Verlauf ----------
++// Gezählt wird, was man im Coach und im Protokoll wirklich tut: jede bewertete
++// Auffrischung und jeder abgehakte Eintrag.
++const coachPlural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
++const coachGoal = () => Math.max(1, Math.round(Number(state.settings.coachGoal) || 3));
++
++// Ein Tag im Rückblick. checkedAt gibt es erst seit dieser Version; ältere Haken
++// zählen an ihrem Notizdatum, damit der Verlauf nicht leer startet.
++function coachDay(name, ds) {
++  const mods = name ? [[name, state.modules[name]]] : Object.entries(state.modules);
++  let haken = 0, wdh = 0;
++  for (const [, m] of mods) {
++    if (!m) continue;
++    for (const n of m.notes) {
++      if ((n.wiederholt || []).includes(ds)) wdh++;
++      if (n.checked && (n.checkedAt || n.date) === ds) haken++;
++    }
++  }
++  return { haken, wdh, total: haken + wdh };
++}
++function coachHistory(name, days = COACH_TAGE) {
++  const today = new Date();
++  return Array.from({ length: days }, (_, i) => {
++    const d = addDays(today, i - (days - 1));
++    const ds = iso(d);
++    return { ds, d, ...coachDay(name, ds) };
++  });
++}
++// Serie: aufeinanderfolgende Tage mit mindestens einer Einheit. Ein noch leerer
++// heutiger Tag bricht die Serie nicht ab, solange gestern etwas geschafft wurde.
++function coachStreak(hist) {
++  let i = hist.length - 1;
++  if (i >= 0 && !hist[i].total) i--;
++  let n = 0;
++  for (; i >= 0 && hist[i].total; i--) n++;
++  return n;
++}
++// Fortschritt heute + Balken der letzten 14 Tage, für ein Modul oder alles
++function coachBarsHTML(name) {
++  const hist = coachHistory(name);
++  const goal = coachGoal();
++  const today = hist[hist.length - 1].total;
++  const week = hist.slice(-7).reduce((n, x) => n + x.total, 0);
++  const streak = coachStreak(hist);
++  const max = Math.max(goal, ...hist.map((x) => x.total));
++  const bars = hist.map((x) => `<div class="wl-col" title="${fmtD(x.d)} · ${coachPlural(x.total, "Einheit", "Einheiten")} (${x.haken} abgehakt, ${x.wdh} aufgefrischt)"><div class="wl-track"><i style="height:${Math.round((x.total / max) * 100)}%;background:${x.total >= goal ? "var(--accent)" : "color-mix(in srgb, var(--accent) 45%, transparent)"}"></i></div><b>${WEEKDAYS[(x.d.getDay() + 6) % 7].charAt(0)}</b></div>`).join("");
++  return `<div class="ch-wrap">
++    <div class="ch-head"><b>${today} von ${goal} heute</b><span class="muted">${week} in 7 Tagen${streak ? ` · ${coachPlural(streak, "Tag", "Tage")} Serie` : ""}</span></div>
++    <div class="progress ch-goal"><div style="width:${Math.min(100, Math.round((today / goal) * 100))}%"></div></div>
++    <div class="wl-bars small">${bars}</div>
++  </div>`;
++}
++
++// Kleine Coach-Zeile auf der Modulkarte im Lerncoach-Reiter
++function coachBadgeHTML(name) {
++  const r = pruefungsreife().find((x) => x.name === name);
++  if (!r) return "";
++  return `<div class="coach-badge"><span class="ready-pill" style="color:${r.color};border-color:${r.color}">${r.status}</span><span class="muted">${r.score} % · ${esc(r.next)}</span></div>`;
++}
++
++// Dashboard-Karte „Lerncoach“: kurze Zusammenfassung und Sprung in den Reiter
++function lerncoachHTML() {
++  if (!Object.keys(state.modules).length) return "";
++  const focus = lernScores()[0] || null;
++  const wdh = wiederholungen().length;
++  const unklar = unklarListe().length;
++  const goal = coachGoal();
++  const today = coachDay("", iso(new Date())).total;
++  const an = [];
++  if (wdh) an.push(coachPlural(wdh, "Notiz", "Notizen") + " zur Auffrischung");
++  if (unklar) an.push(coachPlural(unklar, "offene Wissenslücke", "offene Wissenslücken"));
++  if (focus) an.push(`nächste Klausur ${esc(focus.name)} in ${coachPlural(focus.tage, "Tag", "Tagen")}`);
++  return `<div class="card lerncoach">
++    <div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap">
++      <h3 style="margin:0">Lerncoach</h3>
++      <span class="muted">${today} von ${goal} heute</span>
++    </div>
++    <p style="margin:8px 0 10px">${an.length ? an.join(" · ") : "Nichts fällig – alles im Griff."}</p>
++    <div class="progress" style="height:6px"><div style="width:${Math.min(100, Math.round((today / goal) * 100))}%"></div></div>
++    <div class="row" style="gap:8px;margin-top:12px"><button class="btn" data-act="coachgo">Zum Lerncoach</button></div>
++  </div>`;
++}
+diff --git a/sw.js b/sw.js
+index f453177..1940c01 100644
+--- a/sw.js
++++ b/sw.js
+@@ -1,5 +1,5 @@
+ // Offline-Unterstützung: lädt immer aus dem Netz, nutzt den Cache nur wenn offline.
+-const CACHE = "studienplaner-v86";
++const CACHE = "studienplaner-v87";
+ const FILES = ["./", "index.html", "styles.css", "features.css", "js/01-kern.js", "js/02-ansichten.js", "js/03-einstellungen.js", "js/04-gesten-kalender.js", "js/05-klicks-backup.js", "js/06-cloud-start.js", "js/07-lerncoach.js", "config.js", "manifest.json", "icon.svg"];
+ 
+ self.addEventListener("install", (e) => {
