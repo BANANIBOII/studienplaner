@@ -651,15 +651,17 @@ function endTabScrub(e, cancelled) {
   ui.topicOpen = null;
   // Beim Loslassen ist der Finger bereits weg. Direkt neu zeichnen, statt auf den
   // nächsten freien Moment zu warten: sonst bleibt der alte Reiter kurz stehen und
-  // die Seite springt erst 200 ms später um. Die Einblendanimation bleibt aus, damit
-  // der neue Reiter beim Wischen sofort und ohne kurzes Leerbild steht.
+  // die Seite springt erst 200 ms später um.
   const appEl = document.getElementById("app");
   if (appEl) {
     appEl.classList.remove("tab-in", "dir-fwd", "dir-back");
     clearTimeout(appEl._tabIn);
+    void appEl.offsetWidth;          // Animation darf auch beim schnellen Wischen neu starten
   }
-  renderNow();
+  // Vorschau-Markierung vor dem Zeichnen lösen: die Wisch-Klasse würde das Einblenden
+  // des neuen Reiters unterdrücken. Der Reiter selbst steht so trotzdem sofort.
   clearTabScrubPreview();
+  renderNow();
   window.scrollTo(0, 0);
 }
 document.addEventListener("pointerup", (e) => endTabScrub(e, false), true);
