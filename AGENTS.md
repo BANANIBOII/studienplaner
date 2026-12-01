@@ -36,6 +36,12 @@ Die Skripte sind klassische `<script>`-Dateien mit globalen Funktionen – keine
    python3 -m http.server 3000 --bind 0.0.0.0 --directory .tmp-test
    ```
 
+   Nach dem `sed` prüfen, dass wirklich maskiert wurde – muss `2` ergeben:
+
+   ```bash
+   grep -cE '^const SUPABASE_(URL|ANON_KEY) = "HIER"' .tmp-test/config.js
+   ```
+
    Danach `.tmp-test` wieder löschen (steht in `.gitignore`, kommt also nicht versehentlich in einen Commit). Oft reicht die Syntaxprüfung:
 
    ```bash
