@@ -639,18 +639,28 @@ function endTabScrub(e, cancelled) {
   const target = cancelled ? null : (e ? tabUnderX(e.clientX) : tabScrub.target);
   tabScrub = null;
   if (!wasOn) return;
-  clearTabScrubPreview();
   tabPressFired = true;              // der Klick nach dem Loslassen darf nicht noch einmal umschalten
   setTimeout(() => { tabPressFired = false; }, 300);
-  if (!target || target.dataset.tab === ui.tab) { placeTabPill(); return; }
+  if (!target || target.dataset.tab === ui.tab) {
+    clearTabScrubPreview();
+    placeTabPill();
+    return;
+  }
   ui.tab = target.dataset.tab;
   ui.modOpen = null;
   ui.topicOpen = null;
-  render();
-  window.scrollTo(0, 0);
-  // Nach dem Wischen einmal sanft einblenden, damit der neue Reiter nicht einfach „da“ ist
+  // Beim Loslassen ist der Finger bereits weg. Direkt neu zeichnen, statt auf den
+  // nächsten freien Moment zu warten: sonst bleibt der alte Reiter kurz stehen und
+  // die Seite springt erst 200 ms später um. Die Einblendanimation bleibt aus, damit
+  // der neue Reiter beim Wischen sofort und ohne kurzes Leerbild steht.
   const appEl = document.getElementById("app");
-  if (appEl) { appEl.classList.remove("dir-fwd", "dir-back"); void appEl.offsetWidth; appEl.classList.add("tab-in", "dir-fwd"); clearTimeout(appEl._tabIn); appEl._tabIn = setTimeout(() => appEl.classList.remove("tab-in", "dir-fwd", "dir-back"), 1000); }
+  if (appEl) {
+    appEl.classList.remove("tab-in", "dir-fwd", "dir-back");
+    clearTimeout(appEl._tabIn);
+  }
+  renderNow();
+  clearTabScrubPreview();
+  window.scrollTo(0, 0);
 }
 document.addEventListener("pointerup", (e) => endTabScrub(e, false), true);
 document.addEventListener("pointercancel", (e) => endTabScrub(e, true), true);
