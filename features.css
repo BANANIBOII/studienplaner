@@ -1,9 +1,5 @@
 /* ---------- Zusätze: Übergänge, Themen, Formulare, Ganztags-Leiste, Raster-Blöcke ---------- */
 
-/* Seitenwechsel-Animation (Wochen- und Tagesansicht) */
-.anim-next { animation: slideNext .28s cubic-bezier(.2,.7,.2,1); }
-.anim-prev { animation: slidePrev .28s cubic-bezier(.2,.7,.2,1); }
-
 /* Langes Drücken: kein Textmarkieren und kein Kontextmenü */
 .ev, .grid, .dayhead {
   -webkit-touch-callout: none;
@@ -71,8 +67,7 @@
 .side-nav button { display: flex; align-items: center; gap: 12px; }
 .tabbar button .ic { width: 22px; height: 22px; display: block; margin: 0 auto 2px; }
 
-/* Karten: weicher Schatten und ruhige Hover-Bewegung */
-.card { box-shadow: 0 6px 24px rgba(0, 0, 0, .18); transition: box-shadow .2s ease; }
+/* Hero: eigener Farbverlauf */
 .hero { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, var(--card)), var(--card)); }
 
 /* Raster: Linien passen sich der Stunden-Höhe an, Blöcke etwas schlanker */
@@ -197,8 +192,8 @@
   box-shadow: 0 8px 24px rgba(0, 0, 0, .3);
 }
 .mday.drop { outline: 2px dashed var(--accent); outline-offset: -2px; background: var(--accent-soft); }
-/* Heute: immer ein Ring außen, egal ob To-do-Rahmen oder Zeitraum-Farbe im Feld liegen */
-.mday.today { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); background: color-mix(in srgb, var(--accent) 22%, var(--card)); color: var(--text); }
+/* Heute: ruhiger Akzent-Hintergrund, der Ring liegt innen im Tag */
+.mday.today { box-shadow: inset 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 22%, var(--card)); color: var(--text); }
 .mday.today .dot { background: var(--text) !important; }
 .mday.today .mring { border-color: var(--text); }
 .mday.today .mcount { color: var(--text); }
@@ -292,7 +287,7 @@ input[type="color"]::-moz-color-swatch { border: 0; border-radius: 7px; }
   border: 1px dashed color-mix(in srgb, var(--pc) 50%, transparent) !important;
 }
 .mmore { font-size: 10px; color: var(--muted); }
-.mday.today .mpill { background: rgba(0, 0, 0, .18); color: var(--bg); }
+.mday.today .mpill { background: rgba(0, 0, 0, .18); color: var(--text); }
 .micons { display: flex; gap: 4px; margin-top: 5px; align-items: center; flex-wrap: wrap; }
 .style-ring { text-align: center; }
 .mring {
@@ -303,8 +298,6 @@ input[type="color"]::-moz-color-swatch { border: 0; border-radius: 7px; }
 .mday.style-ring .mring { width: 30px; height: 30px; }
 .mcount { font-size: 10px; color: var(--muted); margin-top: 3px; }
 .mday.style-ring .dot { margin: 3px auto 0; display: block; }
-.mday.today .mring { border-color: var(--bg); }
-.mday.today .mcount { color: var(--bg); }
 
 /* Erledigt-Bereich: eingeklappt */
 .donebox { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 6px; }
@@ -349,7 +342,7 @@ input[type="color"]::-moz-color-swatch { border: 0; border-radius: 7px; }
 .sheet-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
 .sheet-actions .right { display: flex; gap: 8px; margin-left: auto; }
 button.danger-text {
-  background: none; border: 0; color: #ef4444; font-weight: 700; font-size: 14px;
+  background: none; border: 0; color: var(--danger); font-weight: 700; font-size: 14px;
   padding: 10px 6px; cursor: pointer; border-radius: 10px;
 }
 button.danger-text:hover { background: rgba(239, 68, 68, .12); }
@@ -359,7 +352,7 @@ button.choice {
   background: var(--bg); color: var(--text); border: 1px solid var(--line); font-weight: 600; font-size: 15px;
 }
 button.choice:hover { border-color: var(--accent); }
-button.choice:last-child { color: #ef4444; }
+button.choice:last-child { color: var(--danger); }
 
 /* Haken: abgerundetes Kästchen, überall gleich */
 input[type="checkbox"] {
@@ -438,34 +431,16 @@ body.nav-left #toast, body.nav-bottom #toast { bottom: 96px; }
 html, body { overscroll-behavior-y: none; }                    /* kein Gummiband und kein Ziehen zum Neuladen */
 button, a, .tabbar button, .hist-btn { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .tabbar, .topbar, .sidebar, .side-foot { -webkit-user-select: none; user-select: none; }
-button:active, .tabbar button:active, .hist-btn:active { transform: scale(.94); transition: transform .08s; }
-#app.tab-in > * { animation: appIn .2s ease-out; }
 @media (max-width: 799px) {
   /* iPhone zoomt beim Antippen eines Feldes, wenn die Schrift kleiner als 16 px ist */
   input, select, textarea { font-size: 16px; }
 }
 
-/* ---------- Mehr Bewegung (ruhig, ohne Blitzen) ---------- */
-/* Häkchen: Farbe fließt sanft, das Häkchen springt leicht auf */
-input[type="checkbox"] { transition: background-color .18s ease, border-color .18s ease, transform .12s ease; }
-input[type="checkbox"]:active { transform: scale(.9); }
-input[type="checkbox"]::after { transition: transform .22s cubic-bezier(.34, 1.56, .64, 1); }
-
-/* Fenster: gleitet von unten ein, Hintergrund blendet ab */
-@keyframes fadeBg { from { opacity: 0; } to { opacity: 1; } }
-.modal { animation: fadeBg .18s ease-out; }
-.modal .sheet { animation: sheetUp .24s cubic-bezier(.2, .8, .2, 1); }
-
+/* ---------- Ruhe ohne Blitzen ---------- */
 /* Listen: beim Drücken leichte Hervorhebung */
-.listrow { transition: background-color .15s ease; }
 .listrow:active { background: var(--accent-soft); }
 
-/* Beim Reiterwechsel: Karten nacheinander einblenden */
-#app.tab-in > :nth-child(2) { animation-delay: .04s; }
-#app.tab-in > :nth-child(3) { animation-delay: .08s; }
-#app.tab-in > :nth-child(n+4) { animation-delay: .12s; }
-
-/* Für Menschen, die weniger Bewegung wollen: alles ohne Animation */
+/* Wer weniger Bewegung will: alles ohne Animation */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
@@ -492,25 +467,8 @@ input[type="checkbox"]::after { transition: transform .22s cubic-bezier(.34, 1.5
 .calfilters label.muted { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
 
 
-/* ---------- Handy: obere Leiste weg, Werkzeuge stehen in den Einstellungen ---------- */
-@media (max-width: 799px) {
-  .topbar { display: none !important; }
-  body.nav-bottom:not(.locked) .topbar,
-  body.nav-left:not(.locked) .topbar { display: none !important; }
-}
+/* ---------- Werkzeuge der Kopfzeile: am Handy stehen sie in den Einstellungen ---------- */
 @media (min-width: 800px) { .phone-tools { display: none; } }
-
-/* ---------- Übergänge (ruhiger, mit Richtung) ---------- */
-#app.tab-in.dir-fwd > * { animation: tabFwd .42s cubic-bezier(.2,.7,.2,1) both; }
-#app.tab-in.dir-back > * { animation: tabBack .42s cubic-bezier(.2,.7,.2,1) both; }
-#app.tab-in > * { animation-duration: .42s; }
-#app.tab-in > :nth-child(2) { animation-delay: .05s; }
-#app.tab-in > :nth-child(3) { animation-delay: .1s; }
-#app.tab-in > :nth-child(n+4) { animation-delay: .15s; }
-.tabbar button { transition: color .25s ease, transform .15s ease, background-color .25s ease; }
-.tabbar button:active { transform: scale(.9); }
-.card { transition: background-color .3s ease, border-color .3s ease; }
-.listrow { transition: background-color .2s ease; }
 
 /* ---------- Dashboard: keine inneren Scroll-Kästen, die ganze Seite scrollt ---------- */
 .dgrid { max-height: none !important; overflow: visible !important; }
@@ -540,8 +498,6 @@ html { touch-action: manipulation; }
 /* ---------- App-Gefühl ---------- */
 @keyframes checkPop { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
 @keyframes doneFade { from { opacity: .45; } to { opacity: 1; } }
-.listrow.pop input[type="checkbox"] { animation: checkPop .45s ease; }
-.listrow.pop .grow { animation: doneFade .5s ease; }
 .listrow[data-drag] { touch-action: pan-y; }
 #appToast {
   position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 12px); z-index: 300;
@@ -557,7 +513,7 @@ html { touch-action: manipulation; }
   transition: opacity .4s ease;
 }
 #splash.gone { opacity: 0; pointer-events: none; }
-#splash:not(.gone) b { animation: doneFade .6s ease both; }
+#splash:not(.gone) b { animation: doneFade var(--dur-slow) ease both; }
 
 /* ---------- Dashboard-Stundenplan: nicht scrollen, nicht zoomen, nur antippen ---------- */
 .week.excerpt { overflow: visible !important; touch-action: manipulation; }
@@ -626,27 +582,14 @@ body.swiping div:has(> #app) { overflow: hidden; }
 .ev-name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ev small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* ---------- Lebendigere Animationen ---------- */
-#app.tab-in.dir-fwd > * { animation-name: tabFwd; animation-duration: .5s; animation-timing-function: cubic-bezier(.2,.9,.3,1.12); }
-#app.tab-in.dir-back > * { animation-name: tabBack; animation-duration: .5s; animation-timing-function: cubic-bezier(.2,.9,.3,1.12); }
-@keyframes cardPop { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
-#app.tab-in .card, #app.tab-in .listrow { animation: cardPop .45s cubic-bezier(.2,.9,.3,1.15) both; }
-#app.tab-in .card:nth-child(2) { animation-delay: .04s; }
-#app.tab-in .card:nth-child(3) { animation-delay: .08s; }
-#app.tab-in .card:nth-child(n+4) { animation-delay: .12s; }
-.btn { transition: transform .15s cubic-bezier(.2,.9,.3,1.3), background-color .2s ease, opacity .2s ease; }
-.btn:active { transform: scale(.94); }
-.sheet, .modal .sheet { animation-timing-function: cubic-bezier(.2,.9,.3,1.1); }
-
 /* ---------- Startbildschirm mit Logo ---------- */
 #splash { flex-direction: column; gap: 14px; }
-#splash img { width: 96px; height: 96px; border-radius: 22px; animation: splashIn .7s cubic-bezier(.2,.9,.3,1.25) both; }
+#splash img { width: 96px; height: 96px; border-radius: 22px; animation: splashIn var(--dur-slow) var(--ease) both; }
 @keyframes splashIn { from { opacity: 0; transform: scale(.6) rotate(-8deg); } to { opacity: 1; transform: none; } }
 
 
 /* ---------- Ideen 1, 5, 7, 8 ---------- */
 @keyframes okPulse { 0% { box-shadow: 0 0 0 0 rgba(34,197,94,.55); } 100% { box-shadow: 0 0 0 14px rgba(34,197,94,0); } }
-.ev.pop, .dchip.pop { animation: okPulse .6s ease-out; }
 .empty-day { display: grid; justify-items: center; gap: 8px; padding: 14px 0; color: var(--muted); }
 #offlineBar {
   position: fixed; left: 0; right: 0; top: 0; z-index: 250; text-align: center; font-size: 13px;
@@ -816,24 +759,8 @@ button, .btn { min-height: 40px; }
 /* Bänder: Text mittig in der Fläche */
 .pmark.band span { left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; }
 
-/* ===== Bewegung (einheitlich): gleiche Kurven, kurze Zeiten, kein Doppel-Effekt ===== */
-@keyframes planZoomIn { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
-/* Wochen-/Tageswechsel über die Pfeile: die vorgeladenen Seiten gleiten wie beim Wischen */
-.anim-next, .anim-prev { animation: none; }
-.anim-next .plan-group { animation: grpFromRight .3s cubic-bezier(.2,.8,.2,1); }
-.anim-prev .plan-group { animation: grpFromLeft .3s cubic-bezier(.2,.8,.2,1); }
-/* Wechsel Woche ↔ Tag: sanftes Einblenden statt Sprung */
-.anim-zoom { animation: planZoomIn .24s cubic-bezier(.2,.8,.2,1); }
-/* Reiterwechsel: einheitlich und kurz */
-#app.tab-in.dir-fwd > * { animation: tabFwd .26s cubic-bezier(.2,.8,.2,1) both; }
-#app.tab-in.dir-back > * { animation: tabBack .26s cubic-bezier(.2,.8,.2,1) both; }
-/* Wischen: kurzes Nachgleiten nach dem Loslassen */
-.plan-screen .plan-group { transition-timing-function: cubic-bezier(.2,.8,.2,1); }
-
-/* Fenster schließen: kurz ausblenden statt hart verschwinden */
-@keyframes fadeOutBg { from { opacity: 1; } to { opacity: 0; } }
-.modal.out { animation: fadeOutBg .17s ease-in forwards; pointer-events: none; }
-.modal.out .sheet { animation: sheetDown .17s ease-in forwards; }
+/* Fenster, das gerade schließt, nimmt keine Tipper mehr an */
+.modal.out { pointer-events: none; }
 
 /* Scrollbalken der ganzen Seite ausblenden (Einstellung „Scrollbalken anzeigen“) */
 html.no-scrollbars { scrollbar-width: none; }
@@ -854,7 +781,7 @@ html.no-scrollbars::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .tabbar button { position: relative; }
 .tab-badge {
   position: absolute; top: 2px; left: calc(50% + 8px); min-width: 18px; height: 18px; padding: 0 5px;
-  border-radius: 9px; background: #ef4444; color: #fff; font-size: 11px; font-weight: 700;
+  border-radius: 9px; background: var(--danger); color: #fff; font-size: 11px; font-weight: 700;
   display: flex; align-items: center; justify-content: center; line-height: 1;
 }
 
@@ -871,8 +798,8 @@ html.no-scrollbars::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .plan-tbtn:first-child { margin-right: auto; }
 .plan-tbtn.on { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 /* Abgaben und Klausuren mit farbigem Rand */
-.allday-bar.is-klausur { box-shadow: inset 4px 0 0 #ef4444; }
-.allday-bar.is-abgabe { box-shadow: inset 4px 0 0 #f59e0b; }
+.allday-bar.is-klausur { box-shadow: inset 4px 0 0 var(--danger); }
+.allday-bar.is-abgabe { box-shadow: inset 4px 0 0 var(--warn); }
 /* Heute im Aufgabenstreifen */
 .strip-today { background: var(--accent-soft); border-radius: 8px; opacity: .55; pointer-events: none; }
 /* Kompakt: kleinere Termine */
@@ -894,12 +821,6 @@ html.no-scrollbars::-webkit-scrollbar { display: none; width: 0; height: 0; }
 
 /* ---------- Dashboard am Handy: Stundenplan schmal, rechts daneben To-Dos und Countdown ---------- */
 @media (max-width: 799px) {
-  .dash-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
-  .dash-main > .card, .dash-side > .card { padding: 10px; border-radius: 16px; }
-  .dash-side { gap: 8px; }
-  .dash-main h3 { font-size: 13px; line-height: 1.25; margin-bottom: 8px; }
-  .dash-main h4 { margin: 10px 0 4px; font-size: 11px; }
-  .dash-main .row { flex-wrap: nowrap; gap: 6px; }
   .dash-main .menu-btn { padding: 0 6px; min-height: 30px; flex: none; }
   /* kleiner Stundenplan: Zeitachse schmaler */
   .dash-main .week.excerpt .axis { width: 28px; }
@@ -919,8 +840,8 @@ html.no-scrollbars::-webkit-scrollbar { display: none; width: 0; height: 0; }
 }
 
 /* Ausgefallene Stunde: transparent, rot umrandet, rote Diagonale von links unten nach rechts oben */
-.ev.is-cancelled { opacity: .45; border: 2px solid #ef4444 !important; }
-.ev.is-cancelled::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(to bottom right, transparent calc(50% - 1.2px), #ef4444 calc(50% - 1px), #ef4444 calc(50% + 1px), transparent calc(50% + 1.2px)); }
+.ev.is-cancelled { opacity: .45; border: 2px solid var(--danger) !important; }
+.ev.is-cancelled::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(to bottom right, transparent calc(50% - 1.2px), var(--danger) calc(50% - 1px), var(--danger) calc(50% + 1px), transparent calc(50% + 1.2px)); }
 
 /* App-Verhalten: Text nicht markierbar, keine blaue Markierung beim Gedrückthalten, nur Eingabefelder zum Schreiben/Kopieren */
 html, body, body *:not(input):not(textarea):not(select):not([contenteditable="true"]) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -946,76 +867,35 @@ img { -webkit-user-drag: none; user-drag: none; }
   position: absolute; top: 6px; bottom: 6px; left: 0; width: 0;
   border-radius: 20px; background: var(--accent-soft);
   pointer-events: none; z-index: 0;
-  transition: transform .5s cubic-bezier(.2, .9, .3, 1.12), width .5s cubic-bezier(.2, .9, .3, 1.12);
+  transition: transform var(--dur-slow) var(--ease), width var(--dur-slow) var(--ease);
 }
 .tabbar button {
   position: relative; z-index: 1; background: none !important; border-radius: 20px;
   padding: 8px 0 7px; color: var(--muted); opacity: .8;
-  transition: color .35s ease, opacity .35s ease;
 }
-.tabbar button .ic { transition: transform .45s cubic-bezier(.2, .9, .3, 1.2); }
-.tabbar button span { transition: opacity .3s ease; }
+.tabbar button .ic { transition: transform var(--dur) var(--ease); }
+.tabbar button span { transition: opacity var(--dur-slow) ease; }
 .tabbar button.active { color: var(--accent); font-weight: 700; opacity: 1; background: none !important; }
 .tabbar button.active .ic { transform: translateY(-2px) scale(1.12); }
-.tabbar button:active { transform: scale(.92); }
-/* Bewegung verringern: keine Gleit- und Skalierungs-Animation */
-@media (prefers-reduced-motion: reduce) {
-  .tab-pill, .tabbar button, .tabbar button .ic { transition: none !important; }
-}
 body.nav-bottom:not(.locked) { padding-bottom: calc(92px + env(safe-area-inset-bottom)) !important; }
 
 /* ---------- Kalender: Ein- und Ausklappen (nur diese Woche / ganzer Monat) ---------- */
-.calfold svg { transition: transform .45s cubic-bezier(.2, .9, .3, 1.2); }
 .calfold.is-open svg { transform: rotate(180deg); }
-.calTitle { transition: opacity .25s ease; }
-.month .mday { transition: background-color .25s ease, border-color .25s ease, opacity .25s ease; }
-.month.anim-fold .mday { animation: calDayIn .4s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(min(var(--i, 0), 13) * 16ms); }
-@media (prefers-reduced-motion: reduce) {
-  .calfold svg, .month .mday, .month.anim-fold .mday { transition: none !important; animation: none !important; }
-}
+.calTitle { transition: opacity var(--dur) ease; }
 
 /* ---------- Karten und Abstände (ganze App): ruhigere Flächen, mehr Luft ---------- */
-main { padding: 18px 16px 8px; }
-.card {
-  padding: 20px;
-  margin-bottom: 18px;
-  border-radius: 20px;
-  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 10px 30px rgba(0, 0, 0, .18);
-}
 .card h3 { margin-bottom: 14px; }
 .card > h3:first-child, .card > .row:first-child { margin-top: 0; }
 .dash-grid { gap: 18px; }
 .hero { border-radius: 24px; padding: 24px 24px; margin-bottom: 20px; }
-.listrow { padding-top: 13px; padding-bottom: 13px; }
 @media (max-width: 480px) {
-  main { padding: 16px 16px 8px; }
-  .card { padding: 18px; margin-bottom: 16px; border-radius: 18px; }
   .dash-grid { gap: 14px; }
   .hero { padding: 20px; border-radius: 22px; }
 }
 
-/* ---------- Animationen (zusammengefasst, eine Quelle) ----------
-   Reiterwechsel: Inhalt gleitet in Wischrichtung ein, Karten folgen nacheinander.
-   Fenster: gleiten von unten mit leichtem Schwung. Die Werte hier gelten, weil sie zuletzt stehen. */
-#app.tab-in.dir-fwd > * { animation: tabFwd .32s cubic-bezier(.2, .8, .2, 1) both; }
-#app.tab-in.dir-back > * { animation: tabBack .32s cubic-bezier(.2, .8, .2, 1) both; }
-#app.tab-in .card, #app.tab-in .listrow { animation: riseIn .42s cubic-bezier(.2, .8, .2, 1) both; }
-#app.tab-in .card:nth-child(2) { animation-delay: .04s; }
-#app.tab-in .card:nth-child(3) { animation-delay: .08s; }
-#app.tab-in .card:nth-child(n+4) { animation-delay: .12s; }
-.modal { animation: fadeBg .2s ease-out; }
-.modal .sheet { animation: sheetUp .3s cubic-bezier(.2, .9, .3, 1.05); }
-
-/* ---------- Wischen über die Leiste und langsameres Einblenden ---------- */
+/* ---------- Wischen über die Leiste ---------- */
 .tabbar { touch-action: none; }
-body.tab-scrub .tab-pill { transition-duration: .12s; }
-#app.tab-in.dir-fwd > * { animation: tabFwd .6s cubic-bezier(.22, .8, .25, 1) both; }
-#app.tab-in.dir-back > * { animation: tabBack .6s cubic-bezier(.22, .8, .25, 1) both; }
-#app.tab-in .card, #app.tab-in .listrow { animation: riseIn .7s cubic-bezier(.22, .8, .25, 1) both; }
-#app.tab-in .card:nth-child(2) { animation-delay: .07s; }
-#app.tab-in .card:nth-child(3) { animation-delay: .14s; }
-#app.tab-in .card:nth-child(n+4) { animation-delay: .2s; }
+body.tab-scrub .tab-pill { transition-duration: var(--dur-fast); }
 
 /* ---------- Dashboard: Layout ruhiger (Handy einspaltig, kompakte Begrüßung, Suche als Pille) ---------- */
 .hero-stats { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
@@ -1100,8 +980,8 @@ body.tab-scrub .tab-pill { transition-duration: .12s; }
   border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); color: inherit; font: inherit; font-size: 16px; text-align: left; cursor: pointer;
 }
 .prof-row span { width: 24px; text-align: center; color: var(--muted); }
-.prof-row.prof-out { color: #ef4444; background: none; }
-.prof-row.prof-out span { color: #ef4444; }
+.prof-row.prof-out { color: var(--danger); background: none; }
+.prof-row.prof-out span { color: var(--danger); }
 
 /* ---------- Protokolle: Suche als Pille, Filter in einer wischbaren Reihe ---------- */
 .prot-search {
@@ -1114,31 +994,8 @@ body.tab-scrub .tab-pill { transition-duration: .12s; }
 .chip-row::-webkit-scrollbar { display: none; }
 .chip-row > * { flex: none; }
 
-/* ---------- Glas-Look: Fenster und Profil-Fenster ---------- */
-.modal {
-  background: rgba(3, 8, 10, .42);
-  -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2);
-}
-.modal .sheet {
-  background: color-mix(in srgb, var(--card) 98%, transparent);
-  -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);
-  border: 1px solid color-mix(in srgb, var(--text) 9%, transparent);
-  box-shadow: 0 -12px 44px rgba(0, 0, 0, .35), inset 0 1px 0 color-mix(in srgb, var(--text) 8%, transparent);
-}
+/* ---------- Profil-Fenster: Trennlinien etwas weicher ---------- */
 .modal .sheet .prof-list { border-top-color: color-mix(in srgb, var(--text) 10%, transparent); }
-@media (prefers-reduced-motion: reduce) {
-  .modal, .modal .sheet { -webkit-backdrop-filter: none; backdrop-filter: none; }
-}
-
-/* ---------- Fenster in der Mitte des Bildschirms (alle Größen) ---------- */
-.modal { align-items: center !important; justify-content: center; padding: 16px; }
-.modal .sheet {
-  width: 100%; max-width: 440px; max-height: 84vh; margin: 0;
-  border-radius: 22px !important; padding-bottom: 22px;
-  animation: popIn .26s cubic-bezier(.2, .9, .3, 1.05) both;
-}
-.modal.out .sheet { animation: popOut .17s ease-in forwards; }
-@keyframes popOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(10px) scale(.97); } }
 
 /* ---------- Symbole (eigene Linien-Zeichnungen) ---------- */
 .ico { display: inline-block; vertical-align: -3px; flex: none; }
@@ -1156,7 +1013,6 @@ body.tab-scrub .tab-pill { transition-duration: .12s; }
 .topic-card {
   padding: 14px 14px; margin-bottom: 10px; border-radius: 16px;
   background: color-mix(in srgb, var(--card) 70%, var(--bg)); border: 1px solid var(--line);
-  transition: transform .15s ease, border-color .2s ease, background .2s ease;
 }
 .topic-card:active { transform: scale(.985); }
 .topic-card:hover { border-color: var(--accent); }
@@ -1177,13 +1033,6 @@ body.tab-scrub .tab-pill { transition-duration: .12s; }
   .plan-rows > .axis, .day-week .axis, .plan-screen .day-week .axis { width: 40px !important; }
   .axis-h { font-size: 10px; letter-spacing: -0.01em; }
   .axis-h.half { font-size: 9px; }
-}
-
-/* ---------- Dashboard: Karten mit leichtem Glas-Effekt ---------- */
-.dash-main .card {
-  background: color-mix(in srgb, var(--card) 80%, transparent);
-  -webkit-backdrop-filter: blur(12px) saturate(1.15);
-  backdrop-filter: blur(12px) saturate(1.15);
 }
 
 /* ---------- Rückmeldung beim Antippen: nur Knöpfe werden kurz kleiner (Karten bleiben ruhig) ---------- */
@@ -1231,12 +1080,6 @@ body:not(.look-m3) {
     radial-gradient(circle at 92% 100%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 46%),
     var(--bg);
   background-attachment: fixed;
-}
-body:not(.look-m3) .card {
-  background: color-mix(in srgb, var(--card) 66%, transparent);
-  -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
-  border: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
-  box-shadow: var(--elev), inset 0 1px 0 color-mix(in srgb, var(--text) 7%, transparent);
 }
 body:not(.look-m3) .topic-card, body:not(.look-m3) .listrow {
   background: color-mix(in srgb, var(--card) 50%, transparent);
@@ -1288,7 +1131,7 @@ body.lite .tabbar { background: var(--card) !important; }
 .modcard { position: relative; }
 .modcard::before { content: ""; position: absolute; left: 0; top: 16px; bottom: 16px; width: 4px; border-radius: 0 4px 4px 0; background: var(--mc, var(--accent)); }
 /* Häkchen: kurzer Hüpfer beim Erledigen */
-input[data-act="tdone"]:checked { animation: tickPop .35s cubic-bezier(.2, .9, .3, 1.4); }
+input[data-act="tdone"]:checked { animation: tickPop var(--dur-slow) var(--ease); }
 @keyframes tickPop { 0% { transform: scale(.6); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { input[data-act="tdone"]:checked { animation: none; } }
 
@@ -1298,8 +1141,7 @@ body:not(.dark) { --elev: 0 8px 24px rgba(20, 60, 60, .1); }
 .card, .tabbar, .modal .sheet { box-shadow: var(--elev); }
 
 /* ---------- Abstände: festes Raster (4er-Schritte) ---------- */
-:root { --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; }
-.card { padding: var(--sp-5); }
+:root { --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; }
 .card > h3:first-child, .card > h4:first-child { margin-top: 0; margin-bottom: var(--sp-3); }
 .item { padding: var(--sp-3); }
 .listrow { padding: var(--sp-3) var(--sp-4); }
@@ -1309,8 +1151,8 @@ body:not(.dark) { --elev: 0 8px 24px rgba(20, 60, 60, .1); }
 
 /* ---------- Status eigener Erinnerungen heute ---------- */
 .st { display: inline-block; margin-top: 4px; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
-.st.ok { background: color-mix(in srgb, #22c55e 18%, transparent); color: #22c55e; }
-.st.miss { background: color-mix(in srgb, #ef4444 18%, transparent); color: #ef4444; }
+.st.ok { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+.st.miss { background: color-mix(in srgb, var(--danger) 18%, transparent); color: var(--danger); }
 .st.wait { background: var(--accent-soft); color: var(--accent); }
 
 /* ---------- Pop-ups am Handy: Hauptknopf immer unten erreichbar ---------- */
@@ -1346,8 +1188,8 @@ body:not(.dark) { --elev: 0 8px 24px rgba(20, 60, 60, .1); }
 /* ---------- Sync-Punkt am Profilknopf ---------- */
 .profile-btn { position: relative; }
 .profile-btn::after { content: ""; position: absolute; right: 0; bottom: 0; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--card); background: #facc15; }
-.profile-btn[data-sync="ok"]::after { background: #22c55e; }
-.profile-btn[data-sync="err"]::after { background: #ef4444; }
+.profile-btn[data-sync="ok"]::after { background: var(--ok); }
+.profile-btn[data-sync="err"]::after { background: var(--danger); }
 .profile-btn[data-sync="local"]::after { background: #94a3b8; }
 .nextfire { font-size: 12px; margin-top: 2px; }
 
@@ -1370,88 +1212,17 @@ body:not(.dark) { --elev: 0 8px 24px rgba(20, 60, 60, .1); }
 .break-list { margin-bottom: 4px; }
 
 /* Aufgaben-Streifen im Stundenplan: sanft auf- und zuklappen */
-.plan-top-wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .28s cubic-bezier(.2,.8,.2,1); }
+.plan-top-wrap { display: grid; grid-template-rows: 0fr; }
 .plan-top-wrap.open { grid-template-rows: 1fr; }
-.plan-top-wrap > .plan-top { margin: 0; min-height: 0; overflow: hidden; opacity: 0; transition: opacity .2s ease; }
+.plan-top-wrap > .plan-top { margin: 0; min-height: 0; overflow: hidden; opacity: 0; }
 .plan-top-wrap.open > .plan-top { opacity: 1; }
 .plan-top-wrap .plan-stripwrap { margin-bottom: 6px; }
-@media (prefers-reduced-motion: reduce) { .plan-top-wrap, .plan-top-wrap > .plan-top { transition: none; } }
-
-/* ===== Animationen: ein Tempo, eine Kurve, nur Position und Transparenz =====
-   Dieser Block steht am Ende und überschreibt die älteren Definitionen (die dieselben Namen mehrfach nutzen). */
-:root { --ease-out: cubic-bezier(.2, .8, .2, 1); }
-@keyframes appIn   { from { opacity: 0; transform: translate3d(0, 6px, 0); } to { opacity: 1; transform: none; } }
-@keyframes popIn   { from { opacity: 0; transform: translate3d(0, 12px, 0) scale(.97); } to { opacity: 1; transform: none; } }
-@keyframes slideNext { from { transform: translate3d(32px, 0, 0); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes slidePrev { from { transform: translate3d(-32px, 0, 0); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes grpFromRight { from { transform: translate3d(14.2857%, 0, 0); } to { transform: translate3d(0, 0, 0); } }
-@keyframes grpFromLeft  { from { transform: translate3d(-14.2857%, 0, 0); } to { transform: translate3d(0, 0, 0); } }
-@keyframes calDayIn { from { opacity: 0; transform: translate3d(0, -6px, 0) scale(.96); } to { opacity: 1; transform: none; } }
-
-#app.tab-in.dir-fwd > *  { animation: tabFwd .22s var(--ease-out) both; }
-#app.tab-in.dir-back > * { animation: tabBack .22s var(--ease-out) both; }
-#app.tab-in > *          { animation: appIn .18s var(--ease-out) both; }
-#app.tab-in .card, #app.tab-in .listrow { animation: riseIn .26s var(--ease-out) both; }
-.modal { animation: fadeBg .16s ease-out; }
-.modal .sheet { animation: sheetUp .22s var(--ease-out); }
-.modal.out { animation: fadeOutBg .14s ease-in forwards; }
-.modal.out .sheet { animation: sheetDown .14s ease-in forwards; }
-.anim-next, .anim-prev { animation: none; }
-.anim-next .plan-group { animation: grpFromRight .22s var(--ease-out); }
-.anim-prev .plan-group { animation: grpFromLeft .22s var(--ease-out); }
-.anim-zoom { animation: planZoomIn .2s var(--ease-out); }
-.month.anim-fold .mday { animation: calDayIn .22s var(--ease-out) both; animation-delay: calc(min(var(--i, 0), 13) * 10ms); }
-.plan-top-wrap { transition: grid-template-rows .24s var(--ease-out); }
-.plan-top-wrap > .plan-top { transition: opacity .18s ease; }
-.toast { transition: opacity .2s ease, transform .2s var(--ease-out); }
-
-/* ===== Stil wie iOS und One UI: weiche Kurven, gestaffelte Karten, Druck-Rückmeldung ===== */
-:root { --ease-ios: cubic-bezier(.32, .72, 0, 1); --ease-spring: cubic-bezier(.2, .9, .3, 1.08); }
-@keyframes tabFwd  { from { opacity: 0; transform: translate3d(18px, 0, 0); } to { opacity: 1; transform: none; } }
-@keyframes tabBack { from { opacity: 0; transform: translate3d(-18px, 0, 0); } to { opacity: 1; transform: none; } }
-@keyframes riseIn  { from { opacity: 0; transform: translate3d(0, 14px, 0) scale(.985); } to { opacity: 1; transform: none; } }
-@keyframes sheetUp { from { opacity: 0; transform: translate3d(0, 28px, 0); } to { opacity: 1; transform: none; } }
-@keyframes sheetDown { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate3d(0, 28px, 0); } }
-
-#app.tab-in.dir-fwd > *  { animation: tabFwd .34s var(--ease-ios) both; }
-#app.tab-in.dir-back > * { animation: tabBack .34s var(--ease-ios) both; }
-#app.tab-in .card, #app.tab-in .listrow { animation: riseIn .42s var(--ease-spring) both; }
-#app.tab-in .card:nth-child(2), #app.tab-in .listrow:nth-child(2) { animation-delay: 35ms; }
-#app.tab-in .card:nth-child(3), #app.tab-in .listrow:nth-child(3) { animation-delay: 70ms; }
-#app.tab-in .card:nth-child(4), #app.tab-in .listrow:nth-child(4) { animation-delay: 105ms; }
-#app.tab-in .card:nth-child(5), #app.tab-in .listrow:nth-child(5) { animation-delay: 140ms; }
-#app.tab-in .card:nth-child(n+6), #app.tab-in .listrow:nth-child(n+6) { animation-delay: 175ms; }
-
-.modal { animation: fadeBg .24s ease-out; }
-.modal .sheet { animation: sheetUp .38s var(--ease-ios) both; }
-.modal.out { animation: fadeOutBg .22s ease-in forwards; }
-.modal.out .sheet { animation: sheetDown .24s cubic-bezier(.4, 0, 1, 1) forwards; }
-
-.btn:active, .tabbar button:active, .hist-btn:active { transform: scale(.96); transition: transform .12s var(--ease-ios); }
-.plan-top-wrap { transition: grid-template-rows .36s var(--ease-ios); }
-.anim-next .plan-group { animation: grpFromRight .36s var(--ease-ios); }
-.anim-prev .plan-group { animation: grpFromLeft .36s var(--ease-ios); }
-.month.anim-fold .mday { animation: calDayIn .32s var(--ease-spring) both; animation-delay: calc(min(var(--i, 0), 13) * 12ms); }
 
 /* ===== Pop-ups mit Modulfarbe (Stundenplan) ===== */
 .modal .sheet.mod-tint {
   box-shadow: inset 0 4px 0 var(--mod), 0 12px 34px rgba(0, 0, 0, .22);
   background: linear-gradient(180deg, color-mix(in srgb, var(--mod) 18%, var(--card)) 0, var(--card) 170px) !important;
 }
-
-/* ===== Etwas langsamer und ruhiger ===== */
-#app.tab-in.dir-fwd > *, #app.tab-in.dir-back > * { animation-duration: .46s; }
-#app.tab-in > * { animation-duration: .32s; }
-#app.tab-in .card, #app.tab-in .listrow { animation-duration: .56s; }
-.modal { animation-duration: .32s; }
-.modal .sheet { animation-duration: .5s; }
-.modal.out { animation-duration: .28s; }
-.modal.out .sheet { animation-duration: .3s; }
-.anim-next .plan-group, .anim-prev .plan-group { animation-duration: .46s; }
-.anim-zoom { animation-duration: .34s; }
-.month.anim-fold .mday { animation-duration: .42s; }
-.plan-top-wrap { transition-duration: .46s; }
-.btn:active, .tabbar button:active, .hist-btn:active { transition-duration: .16s; }
 
 /* ===== Wischen wie im Stundenplan (Kalender und Mensa): drei Seiten nebeneinander, die mittlere ist sichtbar ===== */
 .cal-track, .mensa-track { overflow: hidden; touch-action: pan-y; }
@@ -1461,7 +1232,7 @@ body:not(.dark) { --elev: 0 8px 24px rgba(20, 60, 60, .1); }
 .mensa-page:not(.is-center) { height: 0; overflow: visible; }
 
 /* ===== Verschieben im Stundenplan: Vorschau der Zielzeit + sanfteres Folgen des Fingers ===== */
-.drag-ghost { transition: transform .07s linear, opacity .15s ease; animation: dragGhostIn .18s var(--ease-spring) both; }
+.drag-ghost { transition: transform .07s linear, opacity var(--dur) ease; animation: dragGhostIn var(--dur) var(--ease) both; }
 @keyframes dragGhostIn { from { opacity: 0; } to { opacity: 1; } }
 .grid { position: relative; }
 .drop-preview {
@@ -1469,7 +1240,7 @@ body:not(.dark) { --elev: 0 8px 24px rgba(20, 60, 60, .1); }
   border: 2px dashed var(--accent); border-radius: 10px; pointer-events: none;
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   color: var(--accent); font-size: 12px; font-weight: 700; padding: 4px 8px; overflow: hidden;
-  transition: top .12s var(--ease-ios), height .12s var(--ease-ios);
+  transition: top var(--dur-fast) var(--ease), height var(--dur-fast) var(--ease);
 }
 @media (prefers-reduced-motion: reduce) { .drop-preview, .drag-ghost { transition: none; animation: none; } }
 
@@ -1528,7 +1299,7 @@ html, body { touch-action: pan-x pan-y; }
 
 /* KI-Knopf: Punkt bei ungelesener Antwort */
 .ki-top { position: relative; }
-.ki-top.has-unread::after { content: ""; position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 2px var(--bg); }
+.ki-top.has-unread::after { content: ""; position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: var(--danger); box-shadow: 0 0 0 2px var(--bg); }
 
 /* Stundenplan: vergangene Zeit leicht überblendet */
 .past-veil { position: absolute; left: 0; right: 0; top: 0; height: 100%; background: color-mix(in srgb, var(--text) 13%, transparent); pointer-events: none; z-index: 0; border-radius: 0; }
@@ -1630,7 +1401,7 @@ mark { background: color-mix(in srgb, var(--accent) 32%, transparent); color: in
 .ki-side { position: relative; }
 .ki-side.has-unread::after {
   content: ""; position: absolute; top: 8px; right: 12px; width: 8px; height: 8px; border-radius: 50%;
-  background: #ef4444; box-shadow: 0 0 0 2px var(--card);
+  background: var(--danger); box-shadow: 0 0 0 2px var(--card);
 }
 .side-profile {
   display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px;
@@ -1704,15 +1475,14 @@ mark { background: color-mix(in srgb, var(--accent) 32%, transparent); color: in
 :root { interpolate-size: allow-keywords; }
 .dash-fold::details-content, .coach-fold::details-content {
   block-size: 0; overflow: hidden;
-  transition: block-size .22s cubic-bezier(.2, .8, .2, 1), content-visibility .22s allow-discrete;
+  transition: block-size var(--dur-slow) var(--ease), content-visibility var(--dur-slow) allow-discrete;
 }
 .dash-fold[open]::details-content, .coach-fold[open]::details-content { block-size: auto; }
 @media (prefers-reduced-motion: reduce) {
   .dash-fold::details-content, .coach-fold::details-content { transition: none; }
 }
 
-/* Heute-Markierung liegt innen im Tag und bleibt beim Klappen stehen */
-.mday.today { box-shadow: inset 0 0 0 2px var(--accent); }
+/* Heute bleibt beim Aufklappen stehen */
 .month.anim-fold .mday.today { animation: none; }
 
 /* Knopfgrößen teilen sich eine Form */
@@ -1763,3 +1533,189 @@ button.btn, .btn.btn-sm, body.look-m3 .btn { border-radius: 999px; }
   .mensa-row > span:nth-child(2) { overflow-wrap: anywhere; }
   .mensa-row .muted { font-size: 12px; }
 }
+/* ===== Design-System: eine Skala, ein Tempo, klare Zustände =====
+   Steht bewusst am Ende der Datei: weiter oben definieren mehrere Blöcke dieselben
+   Animationen neu (0,42 s bis 0,7 s, drei verschiedene Kurven). Ab hier gilt ein Satz Werte. */
+:root {
+  /* Bewegung: 0,12–0,26 s, eine Kurve, nur Position und Transparenz */
+  --dur-fast: .12s;
+  --dur: .18s;
+  --dur-slow: .26s;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+
+  /* Typografie: drei Stufen, die auch benutzt werden */
+  --fs-sm: 13px;
+  --fs-lg: 17px;
+  --fs-xl: 21px;
+  --lh-tight: 1.2;
+  --lh: 1.5;
+
+  /* Farben mit Bedeutung */
+  --danger: #ef4444;
+  --warn: #f59e0b;
+  --ok: #22c55e;
+  /* Text auf der Akzentfläche: applyTheme() misst die Helligkeit und setzt den passenden Wert */
+  --on-accent: #04211d;
+  --focus: color-mix(in srgb, var(--accent) 75%, var(--text));
+}
+
+/* ---------- Typografie ---------- */
+.card h3, .card > h3, .mod-name { font-size: var(--fs-lg); line-height: var(--lh-tight); letter-spacing: -.01em; }
+.hero h2 { line-height: var(--lh-tight); letter-spacing: -.02em; }
+.mod-title { font-size: var(--fs-xl); line-height: var(--lh-tight); letter-spacing: -.015em; }
+.note-text, .note-card .note-text, .briefing-preview { line-height: var(--lh); }
+
+/* ---------- Textfarbe auf der Akzentfläche (vorher fest #fff bzw. #06201d) ---------- */
+/* Nur gefüllte Knöpfe liegen auf der Akzentfläche. Durchsichtige (ghost) behalten die Akzentfarbe als Schrift –
+   vorher überschrieb `body.dark button.btn` sie und machte sie im Dunkelmodus unlesbar. */
+button.btn:not(.ghost):not(.danger), a.btn:not(.ghost):not(.danger) { color: var(--on-accent); }
+button.btn.ghost, button.ghost, .btn.ghost { color: var(--accent); }
+button.danger, button.btn.danger, .btn.danger { color: #fff; background: var(--danger); }
+.logo, .side-nav button.active, .plan-fab, .look-opt.on, .prof-av { color: var(--on-accent); }
+.dayhead.today, .dayhead.today .dd { color: var(--on-accent) !important; }
+input[type="checkbox"]::after { border-color: var(--on-accent); }
+
+/* ---------- Tastatur: ein sichtbarer Fokus überall ---------- */
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible,
+input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-color: var(--accent);
+}
+
+/* ---------- Flächen: Seite, Karte und Fenster – je einmal definiert ---------- */
+main { padding: 18px 16px 8px; max-width: 1320px; margin: 0 auto; }
+.card {
+  padding: var(--sp-5);
+  margin-bottom: 18px;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  box-shadow: var(--elev);
+}
+/* Fenster: mittig, gleiche Form auf allen Größen (Glas kommt weiter unten) */
+.modal { align-items: center !important; justify-content: center; padding: 16px; }
+.modal .sheet { width: 100%; max-width: 440px; max-height: 84vh; margin: 0; border-radius: 22px !important; padding-bottom: 22px; }
+@media (max-width: 480px) {
+  main { padding: 16px 16px 8px; }
+  .card { padding: 18px; margin-bottom: 16px; border-radius: 18px; }
+}
+
+/* ---------- Bewegung: eine Quelle, ein Tempo, eine Kurve ----------
+   Vorher setzten sechs Blöcke dieselben Animationen neu (0,42–0,7 s, drei Kurven).
+   Hier stehen Definition und Anwendung zusammen; nur Position und Transparenz. */
+@keyframes appIn      { from { opacity: 0; transform: translate3d(0, 6px, 0); } to { opacity: 1; transform: none; } }
+@keyframes tabFwd     { from { opacity: 0; transform: translate3d(18px, 0, 0); } to { opacity: 1; transform: none; } }
+@keyframes tabBack    { from { opacity: 0; transform: translate3d(-18px, 0, 0); } to { opacity: 1; transform: none; } }
+@keyframes riseIn     { from { opacity: 0; transform: translate3d(0, 14px, 0) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes fadeBg     { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fadeOutBg  { from { opacity: 1; } to { opacity: 0; } }
+@keyframes sheetUp    { from { opacity: 0; transform: translate3d(0, 28px, 0); } to { opacity: 1; transform: none; } }
+@keyframes sheetDown  { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate3d(0, 28px, 0); } }
+@keyframes planZoomIn { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes grpFromRight { from { transform: translate3d(14.2857%, 0, 0); } to { transform: translate3d(0, 0, 0); } }
+@keyframes grpFromLeft  { from { transform: translate3d(-14.2857%, 0, 0); } to { transform: translate3d(0, 0, 0); } }
+@keyframes calDayIn   { from { opacity: 0; transform: translate3d(0, -6px, 0) scale(.96); } to { opacity: 1; transform: none; } }
+
+/* Reiterwechsel */
+#app.tab-in > *          { animation: appIn var(--dur-slow) var(--ease) both; }
+#app.tab-in.dir-fwd > *  { animation: tabFwd var(--dur-slow) var(--ease) both; }
+#app.tab-in.dir-back > * { animation: tabBack var(--dur-slow) var(--ease) both; }
+#app.tab-in .card, #app.tab-in .listrow { animation: riseIn var(--dur-slow) var(--ease) both; }
+/* Staffelung nur auf die ersten drei Karten – alles danach kommt gleichzeitig */
+#app.tab-in .card:nth-child(n+4), #app.tab-in .listrow:nth-child(n+4) { animation-delay: 0ms; }
+#app.tab-in .card:nth-child(2), #app.tab-in .listrow:nth-child(2) { animation-delay: 30ms; }
+#app.tab-in .card:nth-child(3), #app.tab-in .listrow:nth-child(3) { animation-delay: 60ms; }
+
+/* Fenster */
+.modal { animation: fadeBg var(--dur) ease-out; }
+.modal .sheet { animation: sheetUp var(--dur-slow) var(--ease) both; }
+.modal.out { animation: fadeOutBg var(--dur-fast) ease-in forwards; }
+.modal.out .sheet { animation: sheetDown var(--dur-fast) ease-in forwards; }
+
+/* Stundenplan, Kalender, Klappen */
+.anim-next, .anim-prev { animation: none; }
+.anim-next .plan-group { animation: grpFromRight var(--dur-slow) var(--ease); }
+.anim-prev .plan-group { animation: grpFromLeft var(--dur-slow) var(--ease); }
+.anim-zoom { animation: planZoomIn var(--dur) var(--ease); }
+.plan-screen .plan-group { transition-timing-function: var(--ease); }
+.month.anim-fold .mday { animation: calDayIn var(--dur-slow) var(--ease) both; animation-delay: calc(min(var(--i, 0), 10) * 8ms); }
+.plan-top-wrap { transition: grid-template-rows var(--dur-slow) var(--ease); }
+.plan-top-wrap > .plan-top { transition: opacity var(--dur) ease; }
+.tab-pill { transition: transform var(--dur-slow) var(--ease), width var(--dur-slow) var(--ease); }
+#splash { transition: opacity var(--dur-slow) ease; }
+#toast { transition: opacity var(--dur) ease, transform var(--dur) var(--ease); }
+
+/* Druck-Rückmeldung: nur Knöpfe werden kurz kleiner, Karten bleiben ruhig */
+button { transition: transform var(--dur-fast) var(--ease); }
+button.btn, .btn { transition: transform var(--dur-fast) var(--ease), background-color var(--dur) ease, border-color var(--dur) ease, opacity var(--dur) ease; }
+button:active, .btn:active, .tabbar button:active, .hist-btn:active { transform: scale(.96); }
+.tabbar button { transition: color var(--dur-slow) ease, opacity var(--dur-slow) ease, transform var(--dur-fast) var(--ease), background-color var(--dur-slow) ease; }
+.tabbar button .ic { transition: transform var(--dur) var(--ease); }
+input[type="checkbox"] { transition: background-color var(--dur) ease, border-color var(--dur) ease, transform var(--dur-fast) ease; }
+input[type="checkbox"]:active { transform: scale(.9); }
+input[type="checkbox"]::after { transition: transform var(--dur) var(--ease); }
+.card { transition: background-color var(--dur-slow) ease, border-color var(--dur-slow) ease; }
+.listrow { transition: background-color var(--dur) ease; }
+.month .mday { transition: background-color var(--dur) ease, border-color var(--dur) ease, opacity var(--dur) ease; }
+.topic-card { transition: transform var(--dur-fast) var(--ease), border-color var(--dur) var(--ease), background-color var(--dur) var(--ease); }
+.calfold svg { transition: transform var(--dur) var(--ease); }
+.cal-group .chev { transition: transform var(--dur) var(--ease); }
+
+/* Eigene Abläufe behalten ihren Namen, laufen aber im selben Tempo */
+.listrow.pop input[type="checkbox"] { animation: checkPop var(--dur-slow) ease; }
+.listrow.pop .grow { animation: doneFade var(--dur) ease; }
+.ev.pop, .dchip.pop { animation: okPulse var(--dur-slow) ease-out; }
+input[data-act="tdone"]:checked { animation: tickPop var(--dur-slow) var(--ease); }
+
+/* ---------- Glas: Flächen durchscheinend, Schrift bleibt klar ---------- */
+body:not(.look-m3) .card {
+  background: color-mix(in srgb, var(--card) 78%, transparent);
+  border-color: color-mix(in srgb, var(--text) 8%, transparent);
+  box-shadow: var(--elev), inset 0 1px 0 color-mix(in srgb, var(--text) 7%, transparent);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  backdrop-filter: blur(10px) saturate(1.2);
+}
+body:not(.look-m3) .topic-card, body:not(.look-m3) .listrow {
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.modal { background: rgba(3, 8, 10, .42); -webkit-backdrop-filter: blur(6px) saturate(1.1); backdrop-filter: blur(6px) saturate(1.1); }
+.modal .sheet {
+  background: color-mix(in srgb, var(--card) 98%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text) 9%, transparent);
+  box-shadow: 0 -12px 44px rgba(0, 0, 0, .35), inset 0 1px 0 color-mix(in srgb, var(--text) 8%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.35); backdrop-filter: blur(14px) saturate(1.35);
+}
+@media (max-width: 799px) {
+  .topbar { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .sheet-actions { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal, .modal .sheet { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* ---------- Kleinschrift lesbar: 9–10 px war zu klein ---------- */
+.axis-h.half { font-size: 10px; }
+.ev small { font-size: 10.5px; }
+.mpill, .mcount, .mmore, .allday-bar small, .pmark span, .modtag { font-size: 11px; }
+
+/* ---------- Aufklapp-Pfeile: gezeichnet statt als Zeichen ▸ ▾ › ---------- */
+.donebox > summary::before,
+.coach-fold > summary::after {
+  content: "";
+  display: inline-block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-right: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  border-radius: 1px;
+  transform: rotate(-45deg) translateY(-1px);
+  transition: transform var(--dur) var(--ease);
+}
+.donebox[open] > summary::before { transform: rotate(45deg) translateY(0); }
+.coach-fold > summary::after { margin: 0 0 0 8px; transform: rotate(-45deg); }
+.coach-fold[open] > summary::after { transform: rotate(45deg); }

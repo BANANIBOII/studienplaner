@@ -112,7 +112,7 @@ h3 { margin: 0 0 12px; font-size: 16px; font-weight: 700; }
 h4 { margin: 14px 0 6px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .grow { flex: 1; min-width: 0; }
-.muted { color: var(--muted); font-size: 13px; }
+.muted { color: var(--muted); font-size: var(--fs-sm); }
 .hidden { display: none; }
 
 /* ---------- Dashboard ---------- */
@@ -143,19 +143,18 @@ h4 { margin: 14px 0 6px; font-size: 12px; color: var(--muted); text-transform: u
 
 /* ---------- Schaltflächen ---------- */
 button.btn {
-  background: var(--accent); color: #fff; border: 0;
+  background: var(--accent); color: var(--on-accent); border: 0;
   border-radius: 12px; padding: 10px 16px;
   font-size: 14px; font-weight: 600; cursor: pointer;
   transition: transform .1s, filter .2s;
 }
-body.dark button.btn { color: #06201d; }
 button.btn:active { transform: scale(.97); }
 button.btn:hover { filter: brightness(1.08); }
 button.ghost {
   background: transparent; color: var(--accent); border: 1px solid var(--line);
 }
 body.dark button.ghost { color: var(--accent); }
-button.danger { background: #ef4444; color: #fff; }
+button.danger { background: var(--danger); color: #fff; }
 
 /* ---------- Eingabefelder ---------- */
 input, select, textarea {
@@ -215,8 +214,8 @@ label.row { cursor: pointer; font-size: 15px; }
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--now) 25%, transparent);
 }
 .exam {
-  background: color-mix(in srgb, #f59e0b 14%, transparent);
-  color: #fbbf24; border-left: 4px solid #f59e0b;
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: #fbbf24; border-left: 4px solid var(--warn);
   border-radius: 10px; padding: 8px 12px; margin: 6px 0; font-size: 13px;
 }
 

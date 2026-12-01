@@ -20,6 +20,13 @@
       var r = document.documentElement;
       r.style.setProperty("--bg", c.bg); r.style.setProperty("--card", c.card);
       r.style.setProperty("--text", c.text); r.style.setProperty("--accent", c.accent);
+      // Textfarbe auf der Akzentfläche: helle Akzente (Teal) brauchen dunkle Schrift
+      var hx = String(c.accent || "").replace("#", "");
+      if (hx.length === 3) hx = hx[0] + hx[0] + hx[1] + hx[1] + hx[2] + hx[2];
+      var num = parseInt(hx, 16) || 0;
+      var lin = function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+      var lum = 0.2126 * lin((num >> 16) & 255) + 0.7152 * lin((num >> 8) & 255) + 0.0722 * lin(num & 255);
+      r.style.setProperty("--on-accent", 1.05 / (lum + 0.05) > (lum + 0.05) / 0.0616 ? "#ffffff" : "#04211d");
       r.style.background = c.bg; r.style.colorScheme = mode;
       document.querySelector('meta[name="theme-color"]').setAttribute("content", c.bg);
     } catch (_) {}
@@ -31,8 +38,8 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="styles.css?v=18">
-  <link rel="stylesheet" href="features.css?v=37">
+  <link rel="stylesheet" href="styles.css?v=20">
+  <link rel="stylesheet" href="features.css?v=40">
 </head>
 <body>
   <div id="splash"><img src="icon.svg" alt=""><b>Studienplaner</b></div>
@@ -94,12 +101,12 @@
 
   <script src="config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="js/01-kern.js?v=56"></script>
-  <script src="js/02-ansichten.js?v=56"></script>
-  <script src="js/03-einstellungen.js?v=56"></script>
-  <script src="js/04-gesten-kalender.js?v=56"></script>
-  <script src="js/05-klicks-backup.js?v=56"></script>
-  <script src="js/07-lerncoach.js?v=56"></script>
-  <script src="js/06-cloud-start.js?v=56"></script>
+  <script src="js/01-kern.js?v=57"></script>
+  <script src="js/02-ansichten.js?v=57"></script>
+  <script src="js/03-einstellungen.js?v=57"></script>
+  <script src="js/04-gesten-kalender.js?v=57"></script>
+  <script src="js/05-klicks-backup.js?v=57"></script>
+  <script src="js/07-lerncoach.js?v=57"></script>
+  <script src="js/06-cloud-start.js?v=57"></script>
 </body>
 </html>

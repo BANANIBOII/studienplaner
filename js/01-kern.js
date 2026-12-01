@@ -1024,6 +1024,16 @@ function themeColors() {
   }
   return { ...THEME_DEFAULTS[mode], ...(custom || {}) };
 }
+// Textfarbe auf der Akzentfläche: es gewinnt die Farbe mit dem höheren Kontrast.
+// Weiß auf dem hellen Teal (#0f9d8a) liegt bei 3,4:1, dunkle Schrift bei 5:1.
+function accentInk(hex) {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(hex || "").trim());
+  const h = m ? (m[1].length === 3 ? m[1].replace(/./g, (c) => c + c) : m[1]) : "2dd4bf";
+  const n = parseInt(h, 16);
+  const lin = (v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
+  const lum = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  return 1.05 / (lum + 0.05) > (lum + 0.05) / 0.0616 ? "#ffffff" : "#04211d";
+}
 // Schriftarten (pro Gerät). Serif und Rund werden erst geladen, wenn sie gewählt sind.
 const FONT_STACKS = {
   inter: `"Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`,
@@ -1070,6 +1080,7 @@ function applyTheme() {
   r.setProperty("--muted", c.muted);
   r.setProperty("--now", c.now);
   r.setProperty("--line", c.line);
+  r.setProperty("--on-accent", accentInk(c.accent));
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute("content", c.bg);
 }
