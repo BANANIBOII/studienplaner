@@ -77,6 +77,12 @@ function settingsPages() {
       <p class="muted" style="margin-bottom:0">Bestehende Module behalten ihre Art. Wird eine Art gelöscht, bleibt ihr Name an alten Modulen sichtbar.</p>
     </div>`];
   }
+  // Lerncoach: Tagesziel für den Fortschritt im Coach und in den Protokollen
+  pages.coach = [`<div class="card"><h3>Tagesziel</h3>
+    <p class="muted" style="margin-top:0">Gezählt werden bewertete Auffrischungen und abgehakte Protokoll-Einträge. Der Fortschritt steht im Lerncoach-Reiter.</p>
+    ${btns([[1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"], [8, "8"]].map(([v, l]) => [String(v), l]), String(coachGoal()), "coachgoalset")}
+    <p class="muted" style="margin-bottom:0">Aktuell: <b>${coachGoal()} ${coachGoal() === 1 ? "Einheit" : "Einheiten"} pro Tag</b>. Das Ziel gilt auf allen Geräten.</p>
+  </div>`];
   // Erscheinungsbild: Modus, Designs, Schrift, Farben
   pages.darst = [
     `<div class="card"><h3>Hell oder dunkel</h3>
@@ -144,7 +150,7 @@ function settingsPages() {
   pages.navi = [
     `<div class="card"><h3>Startseite</h3>
       <p class="muted" style="margin-top:0">Dieser Reiter wird beim Öffnen der App zuerst gezeigt. Nur auf diesem Gerät.</p>
-      ${btns([["dashboard", "Dashboard"], ["stundenplan", "Stundenplan"], ["kalender", "Kalender"], ["protokolle", "Protokolle"], ["einstellungen", "Einstellungen"]], s.startTab || "dashboard", "startset")}</div>`,
+      ${btns([["dashboard", "Dashboard"], ["stundenplan", "Stundenplan"], ["kalender", "Kalender"], ["protokolle", "Lerncoach"], ["einstellungen", "Einstellungen"]], s.startTab || "dashboard", "startset")}</div>`,
     `<div class="card"><h3>Reiterleiste</h3>
       ${btns([["", "Automatisch"], ["left", "Links"], ["bottom", "Unten"]], s.navSide || "", "navset")}
       <p class="muted" style="margin-bottom:0">Automatisch: links am PC, unten am Handy. Nur auf diesem Gerät.</p></div>`,
@@ -355,6 +361,7 @@ const SET_ICON = {
   stunden: ICON_SVG('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
   benach: ICON_SVG('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z"/><path d="M10 20a2 2 0 0 0 4 0"/>'),
   navi: ICON_SVG('<path d="M4 7h16M4 12h10M4 17h13"/>'),
+  coach: ICON_SVG('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/>'),
   daten: ICON_SVG('<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/>'),
   diagnose: ICON_SVG('<path d="M2.5 12h4l2.5-6.5 4 13 2.5-6.5h6"/>'),
   wechsel: ICON_SVG('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15h5M12 13l2 2-2 2"/>'),
@@ -365,6 +372,7 @@ const SETTINGS_LIST = [
   { k: "stunden", t: "Stundenplan", d: "Semester, Stundenplan-Datei, Kopfzeile, Höhe", w: "stundenplan semester ics termine kopfzeile höhe zoom ferien feiertage vorlesungsfrei", col: "#0ea5e9" },
   { k: "wechsel", t: "Semesterwechsel", d: "Altes Semester aufräumen, neues Semester anlegen", w: "semester wechsel neues semester archiv aufräumen alte termine fristen to-dos stichtag", col: "#f97316" },
   { k: "arten", t: "Modul-Arten", d: "Vorlesung, Übung, Tutorium und eigene Arten", w: "art arten kategorie kategorien vorlesung übung tutorium praktikum seminar", col: "#14b8a6" },
+  { k: "coach", t: "Lerncoach", d: "Tagesziel für Auffrischungen und Einträge", w: "lerncoach tagesziel ziel auffrischung wiederholung serie streak", col: "#2dd4bf" },
   { k: "benach", t: "Benachrichtigungen", d: "Module, Mensa, Fristen, Ruhezeit, Tests", w: "benachrichtigung mensa fristen modul ruhezeit test vorwarnzeit push", col: "#f59e0b" },
   { k: "navi", t: "Bedienung", d: "Startseite, Reiterleiste, Werkzeuge", w: "bedienung startseite reiterleiste navigation haken werkzeuge rückgängig layout", col: "#8b5cf6" },
   { k: "ki", t: "KI-Assistent", d: "Gemini-Key für Mensa, Erinnerungen und mehr", w: "ki ai gemini key schlüssel api assistent mensa erinnerung", col: "#6366f1" },
@@ -568,7 +576,7 @@ function openModal(html) {
   growFromTap(sheet);
 }
 // ---------- Nächste Frist (Countdown, groß) und Rückblick ----------
-const TAB_NAMES = { dashboard: "Dashboard", stundenplan: "Stundenplan", kalender: "Kalender & To-Dos", protokolle: "Vorlesungs-Protokolle", einstellungen: "Einstellungen" };
+const TAB_NAMES = { dashboard: "Dashboard", stundenplan: "Stundenplan", kalender: "Kalender & To-Dos", protokolle: "Lerncoach", einstellungen: "Einstellungen" };
 function rueckRange(v) {
   const now = new Date();
   const today = iso(now);

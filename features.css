@@ -1386,6 +1386,13 @@ mark { background: color-mix(in srgb, var(--accent) 32%, transparent); color: in
 
 /* Lerncoach */
 .coach-focus { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 12px; margin-top: 10px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+/* Lerncoach: Tagesziel und Verlauf oben in Reiter und Modul */
+.ch-wrap { margin-top: 12px; }
+.ch-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+.ch-head .muted { font-size: 12px; }
+.ch-goal { height: 6px; margin: 6px 0 10px; }
+.coach-badge { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; }
+.coach-badge .ready-pill { font-size: 10px; }
 
 /* ===== Notizfenster: Themen antippen, Unklar-Punkte ===== */
 .tchips { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 12px; }

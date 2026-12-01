@@ -541,7 +541,7 @@ function defaultState() {
     todos: [],
     trash: [],
     cards: [],
-    settings: { dark: true, weekend: false, semester: "WiSe 2026/27", colors: { dark: {}, light: {} }, plan: { ...PLAN_DEFAULTS }, presets: [], dayStart: 7, dayEnd: 20, zoomY: 1, autoRange: false, dash: { zoomY: 1, grid: "", now: "" } },
+    settings: { dark: true, weekend: false, semester: "WiSe 2026/27", colors: { dark: {}, light: {} }, plan: { ...PLAN_DEFAULTS }, presets: [], coachGoal: 3, dayStart: 7, dayEnd: 20, zoomY: 1, autoRange: false, dash: { zoomY: 1, grid: "", now: "" } },
     updatedAt: 0,
   };
 }

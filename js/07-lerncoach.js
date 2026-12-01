@@ -4,10 +4,12 @@
 const LC_TAG = 86400000;
 const WDH_TAGE = [3, 7, 21];
 const WDH_MAX = 120;   // längstes Intervall in Tagen
-// Aufgeklappt-Zustand der Auffrischungsliste, damit sie nach dem Neuaufbau offen bleibt
-let coachWdhOpen = false;
+const COACH_TAGE = 14; // so viele Tage zeigt der Verlauf
+// Aufgeklappt-Zustand der Coach-Listen, damit sie nach dem Neuaufbau offen bleiben
+let coachOpen = {};
 document.addEventListener("toggle", (e) => {
-  if (e.target && e.target.id === "coachWdh") coachWdhOpen = e.target.open;
+  const id = (e.target && e.target.id) || "";
+  if (id.indexOf("coachFold-") === 0) coachOpen[id] = e.target.open;
 }, true);
 
 // Nur http(s)-Links zulassen (kein javascript: o. ä.)
@@ -78,10 +80,11 @@ function wdhInterval(n) {
 }
 // Fällig ab dem Intervall, nicht nur am exakten Tag: Wer an Tag 3 nicht in die App
 // schaut, bekommt die Notiz an Tag 4 nachgeholt statt sie zu verlieren.
-function wiederholungen() {
+function wiederholungen(only) {
   const today = iso(new Date());
   const out = [];
   for (const [name, m] of Object.entries(state.modules)) {
+    if (only && name !== only) continue;
     for (const n of m.notes) {
       if (!n.done && !(n.unklar || "").trim() && !noteUnklar(n).length) continue;
       const base = wdhBasis(n);
@@ -95,9 +98,10 @@ function wiederholungen() {
 }
 
 // Offene Wissenslücken über alle Module – jede Zeile einzeln, nicht die ganze Notiz
-function unklarListe() {
+function unklarListe(only) {
   const out = [];
   for (const [name, m] of Object.entries(state.modules)) {
+    if (only && name !== only) continue;
     for (const n of m.notes) {
       for (const p of noteUnklar(n)) if (!p.done && p.text.trim()) out.push({ name, m, n, p });
     }
@@ -462,15 +466,18 @@ function cockpitHTML() {
   </div>`;
 }
 
-// Dashboard-Karte „Lerncoach“
-function lerncoachHTML() {
+// Lerncoach-Karte. Ohne Angabe für den Reiter (alle Module), mit Modulnamen für das Modul-Detail.
+function coachCardHTML(only) {
   if (!Object.keys(state.modules).length) return "";
-  const scores = lernScores();
+  const scores = only ? lernScores().filter((s) => s.name === only) : lernScores();
   const focus = scores[0] || null;
   const luecken = freieLuecken();
-  const wdh = wiederholungen();
-  const unklar = unklarListe();
+  const wdh = wiederholungen(only);
+  const unklar = unklarListe(only);
   const fokusName = focus ? focus.name : "";
+  const readyList = pruefungsreife().filter((r) => !only || r.name === only);
+  const ready = readyList[0] || null;
+  const avg = readyList.length ? Math.round(readyList.reduce((n, r) => n + r.score, 0) / readyList.length) : 0;
 
   const fokusBlock = focus
     ? `<div class="coach-focus" style="border-left:6px solid ${focus.m.color}">
@@ -479,9 +486,9 @@ function lerncoachHTML() {
         <span>Empfehlung: ${focus.proTag} ${focus.proTag === 1 ? "Thema" : "Themen"} pro Tag bis zur Prüfung</span>
         <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn" data-act="nbprompt" data-m="${enc(focus.name)}">Lern-Prompt kopieren</button><button class="btn ghost" data-act="lernplan" data-m="${enc(focus.name)}">Lernplan anlegen</button></div>
       </div>`
-    : `<div class="muted">Lege eine Klausur an (To-Do, Art „Klausur“, mit Modul). Dann zeige ich hier das dringendste Modul.</div>`;
+    : `<div class="muted">${only ? "Kein Klausurtermin für dieses Modul. Lege eine Klausur als To-Do an (Art „Klausur“, Modul wählen), dann rechnet der Coach damit." : "Lege eine Klausur an (To-Do, Art „Klausur“, mit Modul). Dann zeige ich hier das dringendste Modul."}</div>`;
 
-  // Im Dashboard nur die ersten drei Zeilen, der Rest hinter „Mehr“ – sonst wird die Karte zu lang
+  // In Reiter und Modul nur die ersten drei Zeilen, der Rest hinter „Mehr“ – sonst wird die Karte zu lang
   const lcMore = (rows, n = 3) => (rows.length > n
     ? rows.slice(0, n).join("") + `<details class="coach-fold lc-more"><summary>Mehr <span class="fold-n">${rows.length - n}</span></summary>${rows.slice(n).join("")}</details>`
     : rows.join(""));
@@ -502,7 +509,8 @@ function lerncoachHTML() {
       </div>`).join("") + (wdh.length > 8 ? `<div class="muted">… und ${wdh.length - 8} weitere</div>` : "")
     : `<div class="muted">Heute steht nichts zur Auffrischung an.</div>`;
 
-  const wdhFold = `<details class="coach-fold" id="coachWdh" ${coachWdhOpen ? "open" : ""}>
+  const wdhKey = "coachFold-wdh" + (only ? "-" + enc(only) : "-all");
+  const wdhFold = `<details class="coach-fold" id="${wdhKey}" ${coachOpen[wdhKey] ? "open" : ""}>
     <summary>Zur Auffrischung${wdh.length ? ` <span class="fold-n">${wdh.length}</span>` : ""}</summary>
     ${wdhBlock}
   </details>`;
@@ -515,8 +523,12 @@ function lerncoachHTML() {
       </div>`))
     : `<div class="muted">Keine offenen Wissenslücken. Trag im Notizfenster unter „Unklar“ ein, was du vertiefen willst.</div>`;
 
-  return `<div class="card lerncoach">
-    <h3 style="margin:0">Lerncoach</h3>
+  return `<div class="card ${only ? "coach-module" : "lerncoach"}">
+    <div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <h3 style="margin:0">Lerncoach</h3>
+      ${only && ready ? `<span class="ready-pill" style="color:${ready.color};border-color:${ready.color}">${ready.status}</span>` : readyList.length ? `<span class="muted">Ø ${avg} % Prüfungsreife</span>` : ""}
+    </div>
+    ${coachBarsHTML(only)}
     <div class="sec-title" style="margin-top:12px">Fokus heute</div>
     ${fokusBlock}
     <div class="sec-title" style="margin-top:14px">Freie Lernzeit heute</div>
@@ -524,5 +536,88 @@ function lerncoachHTML() {
     ${wdhFold}
     <div class="sec-title" style="margin-top:14px">Offene Wissenslücken</div>
     ${unklarBlock}
+  </div>`;
+}
+
+// ---------- Tagesziel und Verlauf ----------
+// Gezählt wird, was man im Coach und im Protokoll wirklich tut: jede bewertete
+// Auffrischung und jeder abgehakte Eintrag.
+const coachPlural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const coachGoal = () => Math.max(1, Math.round(Number(state.settings.coachGoal) || 3));
+
+// Ein Tag im Rückblick. checkedAt gibt es erst seit dieser Version; ältere Haken
+// zählen an ihrem Notizdatum, damit der Verlauf nicht leer startet.
+function coachDay(name, ds) {
+  const mods = name ? [[name, state.modules[name]]] : Object.entries(state.modules);
+  let haken = 0, wdh = 0;
+  for (const [, m] of mods) {
+    if (!m) continue;
+    for (const n of m.notes) {
+      if ((n.wiederholt || []).includes(ds)) wdh++;
+      if (n.checked && (n.checkedAt || n.date) === ds) haken++;
+    }
+  }
+  return { haken, wdh, total: haken + wdh };
+}
+function coachHistory(name, days = COACH_TAGE) {
+  const today = new Date();
+  return Array.from({ length: days }, (_, i) => {
+    const d = addDays(today, i - (days - 1));
+    const ds = iso(d);
+    return { ds, d, ...coachDay(name, ds) };
+  });
+}
+// Serie: aufeinanderfolgende Tage mit mindestens einer Einheit. Ein noch leerer
+// heutiger Tag bricht die Serie nicht ab, solange gestern etwas geschafft wurde.
+function coachStreak(hist) {
+  let i = hist.length - 1;
+  if (i >= 0 && !hist[i].total) i--;
+  let n = 0;
+  for (; i >= 0 && hist[i].total; i--) n++;
+  return n;
+}
+// Fortschritt heute + Balken der letzten 14 Tage, für ein Modul oder alles
+function coachBarsHTML(name) {
+  const hist = coachHistory(name);
+  const goal = coachGoal();
+  const today = hist[hist.length - 1].total;
+  const week = hist.slice(-7).reduce((n, x) => n + x.total, 0);
+  const streak = coachStreak(hist);
+  const max = Math.max(goal, ...hist.map((x) => x.total));
+  const bars = hist.map((x) => `<div class="wl-col" title="${fmtD(x.d)} · ${coachPlural(x.total, "Einheit", "Einheiten")} (${x.haken} abgehakt, ${x.wdh} aufgefrischt)"><div class="wl-track"><i style="height:${Math.round((x.total / max) * 100)}%;background:${x.total >= goal ? "var(--accent)" : "color-mix(in srgb, var(--accent) 45%, transparent)"}"></i></div><b>${WEEKDAYS[(x.d.getDay() + 6) % 7].charAt(0)}</b></div>`).join("");
+  return `<div class="ch-wrap">
+    <div class="ch-head"><b>${today} von ${goal} heute</b><span class="muted">${week} in 7 Tagen${streak ? ` · ${coachPlural(streak, "Tag", "Tage")} Serie` : ""}</span></div>
+    <div class="progress ch-goal"><div style="width:${Math.min(100, Math.round((today / goal) * 100))}%"></div></div>
+    <div class="wl-bars small">${bars}</div>
+  </div>`;
+}
+
+// Kleine Coach-Zeile auf der Modulkarte im Lerncoach-Reiter
+function coachBadgeHTML(name) {
+  const r = pruefungsreife().find((x) => x.name === name);
+  if (!r) return "";
+  return `<div class="coach-badge"><span class="ready-pill" style="color:${r.color};border-color:${r.color}">${r.status}</span><span class="muted">${r.score} % · ${esc(r.next)}</span></div>`;
+}
+
+// Dashboard-Karte „Lerncoach“: kurze Zusammenfassung und Sprung in den Reiter
+function lerncoachHTML() {
+  if (!Object.keys(state.modules).length) return "";
+  const focus = lernScores()[0] || null;
+  const wdh = wiederholungen().length;
+  const unklar = unklarListe().length;
+  const goal = coachGoal();
+  const today = coachDay("", iso(new Date())).total;
+  const an = [];
+  if (wdh) an.push(coachPlural(wdh, "Notiz", "Notizen") + " zur Auffrischung");
+  if (unklar) an.push(coachPlural(unklar, "offene Wissenslücke", "offene Wissenslücken"));
+  if (focus) an.push(`nächste Klausur ${esc(focus.name)} in ${coachPlural(focus.tage, "Tag", "Tagen")}`);
+  return `<div class="card lerncoach">
+    <div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <h3 style="margin:0">Lerncoach</h3>
+      <span class="muted">${today} von ${goal} heute</span>
+    </div>
+    <p style="margin:8px 0 10px">${an.length ? an.join(" · ") : "Nichts fällig – alles im Griff."}</p>
+    <div class="progress" style="height:6px"><div style="width:${Math.min(100, Math.round((today / goal) * 100))}%"></div></div>
+    <div class="row" style="gap:8px;margin-top:12px"><button class="btn" data-act="coachgo">Zum Lerncoach</button></div>
   </div>`;
 }

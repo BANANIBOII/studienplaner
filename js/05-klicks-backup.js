@@ -198,7 +198,7 @@ document.addEventListener("click", async (e) => {
     }
     case "ncheck": {
       const n = state.modules[m] && state.modules[m].notes.find((x) => x.id === id);
-      if (n) { n.checked = !n.checked; commit(); }
+      if (n) { n.checked = !n.checked; if (n.checked) n.checkedAt = iso(new Date()); else delete n.checkedAt; commit(); }
       break;
     }
     case "evcolor": {
@@ -497,6 +497,8 @@ document.addEventListener("click", async (e) => {
       break;
     }
     case "modgo": ui.tab = "protokolle"; ui.modOpen = state.modules[m] ? m : null; ui.topicOpen = null; render(); window.scrollTo(0, 0); break;
+    case "coachgo": ui.tab = "protokolle"; ui.modOpen = null; ui.topicOpen = null; render(); window.scrollTo(0, 0); break;
+    case "coachgoalset": state.settings.coachGoal = Math.max(1, Number(el.dataset.v) || 3); commit(); break;
     case "mback": ui.modOpen = null; ui.topicOpen = null; render(); break;
     case "mmenu": openModuleMenu(m); break;
     case "mkind": openKindPicker(m); break;

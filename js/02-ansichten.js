@@ -1433,11 +1433,12 @@ function gradeCardHTML(name, m) {
   </div>`;
 }
 
-// ---------- Vorlesungs-Protokolle ----------
+// ---------- Lerncoach und Vorlesungs-Protokolle ----------
 function viewModules() {
   if (ui.modOpen && state.modules[ui.modOpen]) return viewModuleDetail(ui.modOpen);
 
-  let h = `<h2 style="margin-bottom:14px">Vorlesungs-Protokolle</h2>
+  let h = `${coachCardHTML()}
+    <h4 style="margin:20px 0 8px">Module &amp; Protokolle</h4>
     <div class="prot-search"><span aria-hidden="true">🔍</span><input id="modSearch" placeholder="Module und Mitschriften durchsuchen …" value="${esc(ui.modSearch)}"></div>`;
   const q = ui.modSearch.trim().toLowerCase();
   const allNames = Object.keys(state.modules).sort((a, b) => a.localeCompare(b, "de"));
@@ -1510,6 +1511,7 @@ function cardHTML(name, dim) {
     </div>
     ${safeUrl(m.notebookUrl) ? `<div style="margin-top:8px"><button class="btn ghost btn-sm" data-act="nbopen" data-m="${enc(name)}">Notebook öffnen</button></div>` : ""}
     <div class="progress"><div style="width:${pct}%;background:${m.color}"></div></div>
+    ${coachBadgeHTML(name)}
   </div>`;
 }
 
@@ -1620,6 +1622,7 @@ function viewModuleDetail(name) {
       </div>
       <div class="progress"><div style="width:${pct}%;background:${m.color}"></div></div>
     </div>
+    ${coachCardHTML(name)}
     ${linksCardHTML(name, m)}
     ${notebookCardHTML(name, m)}
     ${gradeCardHTML(name, m)}
