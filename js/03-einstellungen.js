@@ -153,6 +153,9 @@ function settingsPages() {
     phoneToolsHTML(),
   ].join("");
 
+  // Semesterwechsel: altes Semester aufräumen, neues anlegen
+  pages.wechsel = [semesterPageHTML(s)].join("");
+
   // Diagnose: Abgleich, Konflikte, Speicher, App-Version an einer Stelle
   if (ui.setPage === "diagnose" && diagCache === null && !diagCacheBusy) setTimeout(loadDiagCache, 0);
   pages.diagnose = [
@@ -354,11 +357,13 @@ const SET_ICON = {
   navi: ICON_SVG('<path d="M4 7h16M4 12h10M4 17h13"/>'),
   daten: ICON_SVG('<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/>'),
   diagnose: ICON_SVG('<path d="M2.5 12h4l2.5-6.5 4 13 2.5-6.5h6"/>'),
+  wechsel: ICON_SVG('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15h5M12 13l2 2-2 2"/>'),
   gear: ICON_SVG('<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>'),
 };
 const SETTINGS_LIST = [
   { k: "darst", t: "Erscheinungsbild", d: "Hell/Dunkel, Designs, Schrift, Farben", w: "design vorlage preset hell dunkel schrift scrollbalken farben kategorie akzent", col: "#ec4899" },
   { k: "stunden", t: "Stundenplan", d: "Semester, Stundenplan-Datei, Kopfzeile, Höhe", w: "stundenplan semester ics termine kopfzeile höhe zoom ferien feiertage vorlesungsfrei", col: "#0ea5e9" },
+  { k: "wechsel", t: "Semesterwechsel", d: "Altes Semester aufräumen, neues Semester anlegen", w: "semester wechsel neues semester archiv aufräumen alte termine fristen to-dos stichtag", col: "#f97316" },
   { k: "arten", t: "Modul-Arten", d: "Vorlesung, Übung, Tutorium und eigene Arten", w: "art arten kategorie kategorien vorlesung übung tutorium praktikum seminar", col: "#14b8a6" },
   { k: "benach", t: "Benachrichtigungen", d: "Module, Mensa, Fristen, Ruhezeit, Tests", w: "benachrichtigung mensa fristen modul ruhezeit test vorwarnzeit push", col: "#f59e0b" },
   { k: "navi", t: "Bedienung", d: "Startseite, Reiterleiste, Werkzeuge", w: "bedienung startseite reiterleiste navigation haken werkzeuge rückgängig layout", col: "#8b5cf6" },
@@ -367,6 +372,78 @@ const SETTINGS_LIST = [
   { k: "diagnose", t: "Diagnose", d: "Abgleich, Konflikte, Speicher, App-Version", w: "diagnose selbsttest prüfung fehler konflikt speicher version cache service worker update abgleich offline", col: "#22c55e" },
   { k: "daten", t: "Daten & Cloud", d: "Sicherung, Cloud-Sync, Papierkorb, Zurücksetzen", w: "backup sicherung export import papierkorb zurücksetzen cloud sync anmelden", col: "#10b981" },
 ];
+
+// ---------- Semesterwechsel ----------
+// Zeigt, was vor dem Stichtag liegt, und räumt es in einem Schritt auf. Vorher wird ein lokaler
+// Stand gesichert, und die Undo-Historie nimmt den ganzen Wechsel wieder zurück.
+function nextSemesterLabel(cur) {
+  const t = String(cur || "").trim();
+  let m = /^WiSe\s+(\d{4})\s*\/\s*(\d{2,4})$/i.exec(t);
+  if (m) return `SoSe ${Number(m[1]) + 1}`;
+  m = /^SoSe\s+(\d{4})$/i.exec(t);
+  if (m) { const j = Number(m[1]); return `WiSe ${j}/${String(j + 1).slice(-2)}`; }
+  return "";
+}
+// Was gehört zum alten Semester? Termine und To-Dos vor dem Stichtag, Module ohne spätere Termine.
+function semesterStand(stichtag) {
+  const st = stichtag || iso(new Date());
+  const vor = (d) => !!d && d < st;
+  const termine = state.events.filter((e) => vor(e.endDate || e.date));
+  const erledigt = state.todos.filter((t) => vor(t.endDate || t.date) && t.done);
+  const offen = state.todos.filter((t) => vor(t.endDate || t.date) && !t.done);
+  const module = Object.keys(state.modules).filter((n) => {
+    const m = state.modules[n];
+    if (!m || m.archived) return false;
+    const spaeter = state.events.some((e) => e.name === n && !vor(e.endDate || e.date));
+    const todoSpaeter = state.todos.some((t) => t.module === n && !vor(t.endDate || t.date));
+    return !spaeter && !todoSpaeter;
+  });
+  return { st, termine: termine.length, erledigt: erledigt.length, offen: offen.length, module, papierkorb: (state.trash || []).length };
+}
+function applySemesterWechsel(o) {
+  const st = o.ab;
+  const vor = (d) => !!d && d < st;
+  const stand = semesterStand(st);
+  storeStand("Vor Semesterwechsel", true);
+  if (o.termine) state.events = state.events.filter((e) => !vor(e.endDate || e.date));
+  if (o.erledigt) state.todos = state.todos.filter((t) => !(vor(t.endDate || t.date) && t.done));
+  if (o.offen) state.todos = state.todos.filter((t) => !(vor(t.endDate || t.date) && !t.done));
+  if (o.archiv) stand.module.forEach((n) => { if (state.modules[n]) state.modules[n].archived = true; });
+  if (o.papierkorb) state.trash = [];
+  if (o.semester) state.settings.semester = o.semester;
+  return stand;
+}
+function semesterPageHTML(s) {
+  const st = ui.swAb || iso(new Date());
+  const v = semesterStand(st);
+  const neu = nextSemesterLabel(s.semester) || s.semester || "";
+  const zeile = (label, wert) => `<div class="row" style="justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)"><span>${label}</span><b style="white-space:nowrap">${wert}</b></div>`;
+  const haken = (name, label, an) => `<label class="row" style="font-size:15px;margin-top:4px"><input type="checkbox" name="${name}"${an ? " checked" : ""}> ${label}</label>`;
+  return `<div class="card"><h3>Bis zum Stichtag</h3>
+    <p class="muted" style="margin-top:0">Aktuelles Semester: <b>${esc(s.semester || "—")}</b></p>
+    <label class="muted">Stichtag (erster Tag des neuen Semesters)</label>
+    <input type="date" value="${st}" data-change="swab">
+    ${zeile("Termine", v.termine)}
+    ${zeile("Erledigte To-Dos", v.erledigt)}
+    ${zeile("Offene To-Dos", v.offen)}
+    ${zeile("Module ohne spätere Termine", v.module.length)}
+    ${zeile("Im Papierkorb", v.papierkorb)}
+  </div>
+  <form data-form="semwechsel" class="card">
+    <h3>Neues Semester</h3>
+    <label class="muted">Bezeichnung</label>
+    <input name="semester" value="${esc(neu)}" maxlength="40" placeholder="z. B. SoSe 2027">
+    <input type="hidden" name="ab" value="${st}">
+    ${haken("termine", "Termine vor dem Stichtag entfernen", true)}
+    ${haken("erledigt", "Erledigte To-Dos davor entfernen", true)}
+    ${haken("offen", "Offene To-Dos davor auch entfernen", false)}
+    ${haken("archiv", `Module ohne spätere Termine archivieren (${v.module.length})`, true)}
+    ${haken("papierkorb", `Papierkorb leeren (${v.papierkorb})`, false)}
+    <div class="row" style="margin-top:14px"><button class="btn">Semesterwechsel durchführen</button></div>
+    <p class="muted" style="margin:8px 0 0">Tipp: zuerst den neuen Stundenplan laden – Module mit Terminen im neuen Semester bleiben dann stehen.</p>
+    <p class="muted" style="margin-bottom:0">Vorher wird ein lokaler Stand gesichert; „Rückgängig“ nimmt den Wechsel zurück.</p>
+  </form>`;
+}
 
 // Ein Kopf für alle Einstellungs-Unterseiten: gleicher Zurück-Knopf, gleiches Symbol wie in der Liste.
 // Auf dem Handy steht der Titel schon in der oberen Leiste; dort wird nur der Zurück-Knopf gezeigt.

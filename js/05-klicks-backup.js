@@ -807,6 +807,8 @@ document.addEventListener("input", (e) => {
     clearTimeout(colorTimer);
     colorTimer = setTimeout(commit, 400);
   }
+  // Semesterwechsel: Stichtag ändern zeigt sofort, was davor liegt
+  if (e.target.dataset.change === "swab") { ui.swAb = e.target.value; render(); }
 });
 let colorTimer = null;
 
@@ -1783,6 +1785,25 @@ document.addEventListener("submit", async (e) => {
     case "semester":
       state.settings.semester = data.semester.trim();
       commit(); break;
+    case "semwechsel": {
+      const st = data.ab || iso(new Date());
+      const stand = semesterStand(st);
+      const teile = [];
+      if (data.termine) teile.push(`${stand.termine} Termine`);
+      if (data.erledigt) teile.push(`${stand.erledigt} erledigte To-Dos`);
+      if (data.offen) teile.push(`${stand.offen} offene To-Dos`);
+      if (data.archiv && stand.module.length) teile.push(`${stand.module.length} Module archivieren`);
+      if (data.papierkorb) teile.push("Papierkorb leeren");
+      const neu = String(data.semester || "").trim();
+      if (!teile.length && !neu) { showToast("Nichts ausgewählt", 2600); break; }
+      const frage = `Semesterwechsel zum ${fmtD(parseIso(st))}${neu ? ` nach „${neu}“` : ""}: ${teile.join(", ") || "nur die Bezeichnung ändern"}.`;
+      if (!(await appConfirm(frage, "Durchführen"))) break;
+      const alt = applySemesterWechsel({ ab: st, semester: neu, termine: !!data.termine, erledigt: !!data.erledigt, offen: !!data.offen, archiv: !!data.archiv, papierkorb: !!data.papierkorb });
+      commit();
+      const weg = alt.erledigt + (data.offen ? alt.offen : 0);
+      showToast(`Semesterwechsel: ${alt.termine} Termine, ${weg} To-Dos entfernt${alt.module.length ? `, ${alt.module.length} Module archiviert` : ""}`, 5000);
+      break;
+    }
     case "login":
       await cloudSignIn(data.email.trim(), data.password);
       break;

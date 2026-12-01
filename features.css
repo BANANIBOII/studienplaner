@@ -1112,21 +1112,17 @@ body:not(.look-m3) {
     var(--bg);
   background-attachment: fixed;
 }
-body:not(.look-m3) .topic-card, body:not(.look-m3) .listrow {
-  background: color-mix(in srgb, var(--card) 50%, transparent);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-}
 
 /* ---------- Material 3: ruhige, deckende Flächen ohne Unschärfe ---------- */
-body.look-m3 .card, body.look-m3 .tabbar, body.look-m3 .modal .sheet {
-  background: var(--card) !important;
-  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
-  border: 0 !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .2), 0 2px 6px rgba(0, 0, 0, .12) !important;
+/* Material 3: Karten und Fenster folgen den Tokens; nur die schwebende Leiste bleibt eigen. */
+body.look-m3 .tabbar {
+  background: var(--card);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  border: 0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .2), 0 2px 6px rgba(0, 0, 0, .12);
 }
 body.look-m3 .modal { background: rgba(0, 0, 0, .35) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-body.look-m3 .topic-card, body.look-m3 .listrow { background: var(--bg) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-body.look-m3 .card { border-radius: 24px !important; }
+body.look-m3 .card { border-radius: 24px; }
 body.look-m3 .btn, body.look-m3 .profile-btn { border-radius: 999px; }
 /* Material 3 gilt auch für Leisten, Hero und mobile Aktionsleisten – dort blieb sonst der Glas-Effekt. */
 body.look-m3 .topbar {
@@ -1148,22 +1144,7 @@ body.look-m3 .sheet-actions {
 }
 body.look-m3 .modal .sheet { border-radius: 24px !important; }
 /* Link-Karten gehören zur selben Kartenfamilie – in beiden Looks. */
-body:not(.look-m3) .linkcard {
-  background: color-mix(in srgb, var(--card) 66%, transparent);
-  -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
-  border-width: 1px 1px 1px 3px;
-  border-style: solid;
-  border-radius: 18px;
-  box-shadow: var(--elev), inset 0 1px 0 color-mix(in srgb, var(--text) 7%, transparent);
-}
-body.look-m3 .linkcard {
-  background: var(--card) !important;
-  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
-  border-width: 0 0 0 3px !important;
-  border-style: solid;
-  border-radius: 24px !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .2), 0 2px 6px rgba(0, 0, 0, .12);
-}
+/* Link-Karten: Farbe, Unschärfe und Schatten kommen aus den Tokens, hier steht nur die Form. */
 
 /* ---------- Profilbild: wirklich rund ---------- */
 .profile-btn, .topbar .profile-btn {
@@ -1185,10 +1166,9 @@ body.look-m3 .linkcard {
 body:not(.look-m3) .muted { color: color-mix(in srgb, var(--text) 70%, var(--muted)); }
 
 /* ---------- Ruhiger Modus für schwache Geräte: ohne Unschärfe ---------- */
-body.lite .card, body.lite .tabbar, body.lite .modal .sheet, body.lite .modal {
+body.lite .tabbar, body.lite .modal {
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
 }
-body.lite .card { background: color-mix(in srgb, var(--card) 94%, transparent) !important; }
 body.lite .tabbar { background: var(--card) !important; }
 
 /* ---------- Optik ---------- */
@@ -1433,29 +1413,13 @@ mark { background: color-mix(in srgb, var(--accent) 32%, transparent); color: in
 .dash-fold { margin-top: 12px; }
 .dash-fold > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); font-weight: 600; }
 /* Kopf und Karte sind eine Fläche: gleiche Optik, gleicher Radius, keine doppelte Kante. */
-body:not(.look-m3) .dash-fold > summary {
-  background: color-mix(in srgb, var(--card) 66%, transparent);
-  -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
-  border-color: color-mix(in srgb, var(--text) 8%, transparent);
-  box-shadow: var(--elev), inset 0 1px 0 color-mix(in srgb, var(--text) 7%, transparent);
-  border-radius: 20px;
-}
-body.look-m3 .dash-fold > summary {
-  background: var(--card) !important;
-  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
-  border: 0 !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .2), 0 2px 6px rgba(0, 0, 0, .12) !important;
-  border-radius: 24px;
-}
+body:not(.look-m3) .dash-fold > summary { border-radius: 20px; }
+body.look-m3 .dash-fold > summary { border-radius: 24px; }
 body.look-m3 .dash-fold[open] > summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 body.look-m3 .dash-fold[open] > .card { border-top-left-radius: 0 !important; border-top-right-radius: 0 !important; }
 .dash-fold > .card > .linkgrid { margin-top: 0; }
 @media (max-width: 480px) {
   body:not(.look-m3) .dash-fold > summary { border-radius: 18px; }
-}
-body.lite:not(.look-m3) .dash-fold > summary {
-  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
-  background: color-mix(in srgb, var(--card) 94%, transparent) !important;
 }
 .dash-fold > summary::-webkit-details-marker { display: none; }
 .dash-fold > summary .chev { margin-left: auto; font-size: 17px; line-height: 1; transform: rotate(90deg); transition: transform .15s; opacity: .75; }
@@ -1652,6 +1616,39 @@ button.btn, .btn.btn-sm, body.look-m3 .btn { border-radius: 999px; }
   /* Text auf der Akzentfläche: applyTheme() misst die Helligkeit und setzt den passenden Wert */
   --on-accent: #04211d;
   --focus: color-mix(in srgb, var(--accent) 75%, var(--text));
+
+  /* Flächen: ein Satz Werte, den die Looks umschalten (Gebrauch siehe „Flächen" am Dateiende) */
+  --surf-bg: color-mix(in srgb, var(--card) 78%, transparent);
+  --surf-border-w: 1px;
+  --surf-border: color-mix(in srgb, var(--text) 8%, transparent);
+  --surf-blur: blur(10px) saturate(1.2);
+  --surf-shadow: var(--elev), inset 0 1px 0 color-mix(in srgb, var(--text) 7%, transparent);
+  --surf-soft: color-mix(in srgb, var(--card) 50%, transparent);
+  --surf-soft-blur: blur(8px);
+  --surf-window-bg: color-mix(in srgb, var(--card) 98%, transparent);
+  --surf-window-blur: blur(14px) saturate(1.35);
+  --surf-window-shadow: 0 -12px 44px rgba(0, 0, 0, .35), inset 0 1px 0 color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+/* Die Looks schalten nur diese Werte um; Karten, Link-Karten, Klappköpfe und Fenster folgen. */
+body.look-m3 {
+  --surf-bg: var(--card);
+  --surf-border-w: 0px;
+  --surf-border: transparent;
+  --surf-blur: none;
+  --surf-shadow: 0 1px 2px rgba(0, 0, 0, .2), 0 2px 6px rgba(0, 0, 0, .12);
+  --surf-soft: var(--bg);
+  --surf-soft-blur: none;
+  --surf-window-bg: var(--card);
+  --surf-window-blur: none;
+  --surf-window-shadow: 0 1px 2px rgba(0, 0, 0, .2), 0 2px 6px rgba(0, 0, 0, .12);
+}
+body.lite:not(.look-m3) {
+  --surf-bg: color-mix(in srgb, var(--card) 94%, transparent);
+  --surf-blur: none;
+  --surf-soft-blur: none;
+  --surf-window-bg: color-mix(in srgb, var(--card) 96%, transparent);
+  --surf-window-blur: none;
 }
 
 /* ---------- Typografie ---------- */
@@ -1764,25 +1761,36 @@ input[type="checkbox"]::after { transition: transform var(--dur) var(--ease); }
 .ev.pop, .dchip.pop { animation: okPulse var(--dur-slow) ease-out; }
 input[data-act="tdone"]:checked { animation: tickPop var(--dur-slow) var(--ease); }
 
-/* ---------- Glas: Flächen durchscheinend, Schrift bleibt klar ---------- */
-body:not(.look-m3) .card {
-  background: color-mix(in srgb, var(--card) 78%, transparent);
-  border-color: color-mix(in srgb, var(--text) 8%, transparent);
-  box-shadow: var(--elev), inset 0 1px 0 color-mix(in srgb, var(--text) 7%, transparent);
-  -webkit-backdrop-filter: blur(10px) saturate(1.2);
-  backdrop-filter: blur(10px) saturate(1.2);
+/* ---------- Flächen: Karten, Link-Karten, Klappköpfe und Fenster – ein Satz Werte ----------
+   Die Looks (Glas, Material 3, ruhiger Modus) setzen oben nur die --surf-*-Tokens um.
+   Wer eine neue Fläche baut, nimmt diese Tokens statt eigener Farben, Unschärfen und Schatten. */
+.card,
+.linkcard,
+.dash-fold > summary {
+  background: var(--surf-bg);
+  border: var(--surf-border-w) solid var(--surf-border);
+  box-shadow: var(--surf-shadow);
+  -webkit-backdrop-filter: var(--surf-blur);
+  backdrop-filter: var(--surf-blur);
 }
-body:not(.look-m3) .topic-card, body:not(.look-m3) .listrow {
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+.topic-card,
+.listrow {
+  background: var(--surf-soft);
+  -webkit-backdrop-filter: var(--surf-soft-blur);
+  backdrop-filter: var(--surf-soft-blur);
 }
-.modal { background: rgba(3, 8, 10, .42); -webkit-backdrop-filter: blur(6px) saturate(1.1); backdrop-filter: blur(6px) saturate(1.1); }
+/* Das Fenster liegt über allem und hat einen tieferen Schatten als eine Karte. */
 .modal .sheet {
-  background: color-mix(in srgb, var(--card) 98%, transparent);
-  border: 1px solid color-mix(in srgb, var(--text) 9%, transparent);
-  box-shadow: 0 -12px 44px rgba(0, 0, 0, .35), inset 0 1px 0 color-mix(in srgb, var(--text) 8%, transparent);
-  -webkit-backdrop-filter: blur(14px) saturate(1.35); backdrop-filter: blur(14px) saturate(1.35);
+  background: var(--surf-window-bg);
+  border: var(--surf-border-w) solid var(--surf-border);
+  box-shadow: var(--surf-window-shadow);
+  -webkit-backdrop-filter: var(--surf-window-blur);
+  backdrop-filter: var(--surf-window-blur);
 }
+/* Form bleibt Sache des Bausteins: die breite Kante der Link-Karten. */
+.linkcard { border-width: 1px 1px 1px 3px; border-style: solid; border-radius: 18px; }
+body.look-m3 .linkcard { border-width: 0 0 0 3px; border-radius: 24px; }
+.modal { background: rgba(3, 8, 10, .42); -webkit-backdrop-filter: blur(6px) saturate(1.1); backdrop-filter: blur(6px) saturate(1.1); }
 @media (max-width: 799px) {
   .topbar { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
   .sheet-actions { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
