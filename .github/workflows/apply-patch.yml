@@ -1,0 +1,60 @@
+name: apply-patch
+on:
+  push:
+    paths:
+      - ".github/workflows/apply-patch.yml"
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Aenderung anwenden und pushen
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          gesture = Path("js/04-gesten-kalender.js")
+          text = gesture.read_text(encoding="utf-8")
+          old = '''  // Beim Loslassen ist der Finger bereits weg. Direkt neu zeichnen, statt auf den
+            // nächsten freien Moment zu warten: sonst bleibt der alte Reiter kurz stehen und
+            // die Seite springt erst 200 ms später um. Die Einblendanimation bleibt aus, damit
+            // der neue Reiter beim Wischen sofort und ohne kurzes Leerbild steht.
+            const appEl = document.getElementById("app");
+            if (appEl) {
+              appEl.classList.remove("tab-in", "dir-fwd", "dir-back");
+              clearTimeout(appEl._tabIn);
+            }
+            renderNow();
+            clearTabScrubPreview();'''
+          new = '''  // Beim Loslassen ist der Finger bereits weg. Direkt neu zeichnen, statt auf den
+            // nächsten freien Moment zu warten: sonst bleibt der alte Reiter kurz stehen und
+            // die Seite springt erst 200 ms später um.
+            const appEl = document.getElementById("app");
+            if (appEl) {
+              appEl.classList.remove("tab-in", "dir-fwd", "dir-back");
+              clearTimeout(appEl._tabIn);
+              void appEl.offsetWidth;          // Animation darf auch beim schnellen Wischen neu starten
+            }
+            // Vorschau-Markierung vor dem Zeichnen lösen: die Wisch-Klasse würde das Einblenden
+            // des neuen Reiters unterdrücken. Der Reiter selbst steht so trotzdem sofort.
+            clearTabScrubPreview();
+            renderNow();'''
+          assert text.count(old) == 1, "Wisch-Block nicht eindeutig gefunden"
+          gesture.write_text(text.replace(old, new), encoding="utf-8")
+
+          index = Path("index.html")
+          html = index.read_text(encoding="utf-8")
+          index.write_text(html.replace("js?v=61", "js?v=62"), encoding="utf-8")
+
+          sw = Path("sw.js")
+          swjs = sw.read_text(encoding="utf-8")
+          sw.write_text(swjs.replace('studienplaner-v83', 'studienplaner-v84'), encoding="utf-8")
+          PY
+          git diff --stat
+          git -c user.name="BANANIBOII" -c user.email="352151521+BANANIBOII@users.noreply.github.com" commit -am "UI: Wischgeste blendet neuen Reiter wieder ein"
+          git push origin HEAD:main
