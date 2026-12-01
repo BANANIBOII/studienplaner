@@ -581,7 +581,8 @@ function placeTabPill() {
 }
 window.addEventListener("resize", placeTabPill);
 
-// Wischen über die untere Leiste: Finger bleibt drauf und zieht seitlich, die Seite zeigt den Reiter unter dem Finger.
+// Wischen über die untere Leiste: Finger bleibt drauf und zieht seitlich. Während des Ziehens
+// wird der Reiter unter dem Finger nur hervorgehoben; erst beim Loslassen wird er geöffnet.
 // Bleibt der Finger still, öffnet sich wie bisher das Schnellmenü (siehe oben).
 let tabScrub = null;
 function tabUnderX(x) {
@@ -595,43 +596,64 @@ function tabUnderX(x) {
   }
   return best;
 }
+function setTabScrubPreview(btn) {
+  if (!btn) return;
+  document.querySelectorAll(".tabbar button[data-tab]").forEach((b) => b.classList.toggle("scrub-target", b === btn));
+  const pill = document.querySelector(".tab-pill");
+  if (pill) {
+    pill.style.width = btn.offsetWidth + "px";
+    pill.style.transform = `translateX(${btn.offsetLeft}px)`;
+  }
+}
+function clearTabScrubPreview() {
+  document.querySelectorAll(".tabbar button.scrub-target").forEach((b) => b.classList.remove("scrub-target"));
+  document.body.classList.remove("tab-scrub");
+}
 document.addEventListener("pointerdown", (e) => {
   if (e.button > 0 || !(e.target.closest && e.target.closest(".tabbar"))) return;
-  tabScrub = { id: e.pointerId, x0: e.clientX, y0: e.clientY, on: false };
+  tabScrub = { id: e.pointerId, x0: e.clientX, y0: e.clientY, on: false, target: null };
 }, true);
 document.addEventListener("pointermove", (e) => {
   if (!tabScrub || e.pointerId !== tabScrub.id) return;
   const dx = e.clientX - tabScrub.x0, dy = e.clientY - tabScrub.y0;
   if (!tabScrub.on) {
-    if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy)) return;   // noch kein seitliches Wischen
+    // Schon die kleinste Bewegung bricht das Gedrückthalten ab. So startet ein Wischen
+    // auch dann zuverlässig, wenn der Finger kurz auf der Leiste liegt.
+    if (Math.abs(dx) >= 6 || Math.abs(dy) >= 6) clearTimeout(tabPressTimer);
+    if (Math.abs(dx) < 10 || Math.abs(dx) <= Math.abs(dy)) return;   // noch kein seitliches Wischen
+    if (tabPressFired) { tabScrub = null; return; }
     tabScrub.on = true;
-    clearTimeout(tabPressTimer);     // Gedrückthalten zählt nicht mehr: es ist ein Wischen
     document.body.classList.add("tab-scrub");
+    if (e.cancelable) e.preventDefault();
   }
   const btn = tabUnderX(e.clientX);
-  if (btn && btn.dataset.tab !== ui.tab) {
-    ui.tab = btn.dataset.tab;
-    ui.modOpen = null;
-    ui.topicOpen = null;
+  if (btn && btn !== tabScrub.target) {
+    tabScrub.target = btn;
+    setTabScrubPreview(btn);
     buzz(4);
-    render();
   }
 }, true);
-function endTabScrub(e) {
+function endTabScrub(e, cancelled) {
   if (!tabScrub || (e && e.pointerId !== tabScrub.id)) return;
   const wasOn = tabScrub.on;
+  const target = cancelled ? null : (e ? tabUnderX(e.clientX) : tabScrub.target);
   tabScrub = null;
   if (!wasOn) return;
-  document.body.classList.remove("tab-scrub");
+  clearTabScrubPreview();
   tabPressFired = true;              // der Klick nach dem Loslassen darf nicht noch einmal umschalten
   setTimeout(() => { tabPressFired = false; }, 300);
+  if (!target || target.dataset.tab === ui.tab) { placeTabPill(); return; }
+  ui.tab = target.dataset.tab;
+  ui.modOpen = null;
+  ui.topicOpen = null;
+  render();
   window.scrollTo(0, 0);
   // Nach dem Wischen einmal sanft einblenden, damit der neue Reiter nicht einfach „da“ ist
   const appEl = document.getElementById("app");
   if (appEl) { appEl.classList.remove("dir-fwd", "dir-back"); void appEl.offsetWidth; appEl.classList.add("tab-in", "dir-fwd"); clearTimeout(appEl._tabIn); appEl._tabIn = setTimeout(() => appEl.classList.remove("tab-in", "dir-fwd", "dir-back"), 1000); }
 }
-document.addEventListener("pointerup", endTabScrub, true);
-document.addEventListener("pointercancel", endTabScrub, true);
+document.addEventListener("pointerup", (e) => endTabScrub(e, false), true);
+document.addEventListener("pointercancel", (e) => endTabScrub(e, true), true);
 
 // ---------- Schnellmenü am Reiter und globale Suche ----------
 let tabPressTimer = null;
@@ -642,6 +664,7 @@ document.addEventListener("pointerdown", (e) => {
   clearTimeout(tabPressTimer);
   if (!btn || e.button > 0) return;
   tabPressTimer = setTimeout(() => {
+    tabScrub = null;                 // langes Halten ist das Schnellmenü, kein Wischen
     tabPressFired = true;
     buzz(12);
     openQuickSheet();

@@ -1037,6 +1037,10 @@ main { padding: 18px 16px 8px; }
 /* ---------- Wischen über die Leiste und langsameres Einblenden ---------- */
 .tabbar { touch-action: none; }
 body.tab-scrub .tab-pill { transition-duration: .12s; }
+body.tab-scrub .tabbar button.active { color: var(--muted); opacity: .8; }
+body.tab-scrub .tabbar button.active .ic { transform: none; }
+body.tab-scrub .tabbar button.scrub-target { color: var(--accent); opacity: 1; font-weight: 700; }
+body.tab-scrub .tabbar button.scrub-target .ic { transform: translateY(-2px) scale(1.12); }
 #app.tab-in.dir-fwd > * { animation: tabFwd .6s cubic-bezier(.22, .8, .25, 1) both; }
 #app.tab-in.dir-back > * { animation: tabBack .6s cubic-bezier(.22, .8, .25, 1) both; }
 #app.tab-in .card, #app.tab-in .listrow { animation: riseIn .7s cubic-bezier(.22, .8, .25, 1) both; }
