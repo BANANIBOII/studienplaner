@@ -305,7 +305,7 @@ function lernplanSlots(name, time, len) {
     const offset = open.length === 1 ? 0 : Math.round((i * span) / (open.length - 1));
     const date = iso(addDays(parseIso(today), offset));
     const slot = placeLernBlock(date, startMin, len, last, out);
-    if (slot) out.push({ ...slot, topic: t.title });
+    if (slot) out.push({ ...slot, topic: t.title, topicId: t.id });
   });
   return out;
 }
@@ -900,14 +900,21 @@ function openLernModal(name, id) {
     </div>`);
 }
 
-function setzeGelernt(name, id, v) {
-  const m = state.modules[name];
-  const t = m && topicOf(m, id);
+// Setzt Sicherheit und Stand eines Themas nach einer Antwort. Gibt die Sicherheit zurück oder null.
+function themaGelernt(t, v) {
   const sicher = { gut: "sicher", geht: "wackelig", noch: "ueben" }[v];
-  if (!t || !sicher) return;
+  if (!t || !sicher) return null;
   t.sicher = sicher;
   if ((t.stand || "offen") === "offen") t.stand = "dran";
   t.zuletzt = iso(new Date());
+  return sicher;
+}
+const GELERNT_TXT = { gut: "gut gelernt", geht: "geht so", noch: "noch nicht" };
+
+function setzeGelernt(name, id, v) {
+  const m = state.modules[name];
+  const t = m && topicOf(m, id);
+  if (!themaGelernt(t, v)) return;
   closeModal(); commit();
   showToast(v === "gut" ? "✓ Gut gelernt" : v === "geht" ? "Bleibt auf dem Plan" : "Kommt bald wieder");
 }
@@ -935,4 +942,43 @@ function uebenBlockHTML(only) {
     <div class="grow"><b>${esc(x.t.title)}</b><div class="muted" style="font-size:12px">${esc(x.name)} · ${PRIO_TXT[x.t.prio || "mittel"]} · ${SICHER_TXT[x.t.sicher || ""]}</div></div>
     <button class="btn btn-sm" data-act="tlearn" data-m="${enc(x.name)}" data-id="${x.t.id}">Gelernt</button>
   </div>`).join("");
+}
+
+// Lernblock im Kalender: Antwort setzt das Thema und markiert den Termin
+function openLernblockModal(evId) {
+  const ev = state.events.find((x) => x.id === evId);
+  if (!ev || !ev.topicId) return;
+  openModal(`<h3>Gelernt: ${esc(ev.desc.replace(/^Lernblock · /, ""))}</h3>
+    <p class="muted" style="margin-top:0">Wie lief der Lernblock?</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      <button class="btn" data-act="lbset" data-id="${evId}" data-v="gut">Gut</button>
+      <button class="btn ghost" data-act="lbset" data-id="${evId}" data-v="geht">Geht so</button>
+      <button class="btn ghost" data-act="lbset" data-id="${evId}" data-v="noch">Noch nicht</button>
+    </div>`);
+}
+function lernblockSetzen(evId, v) {
+  const ev = state.events.find((x) => x.id === evId);
+  const m = ev && state.modules[ev.name];
+  const t = m && topicOf(m, ev.topicId);
+  if (!themaGelernt(t, v)) return;
+  ev.gelernt = true;
+  closeModal(); commit();
+  showToast(`✓ ${GELERNT_TXT[v]} · ${t.title}`);
+}
+
+// Notizmaske: angetippte Themen mit einer Antwort abhaken, ohne etwas zu schreiben
+function notelernen(el) {
+  const name = dec(el.dataset.m);
+  const m = state.modules[name];
+  const picks = [...document.querySelectorAll('#modalRoot input[data-topicpick]:checked:not(:disabled)')];
+  if (!m || !picks.length) { showToast("Erst ein Thema antippen"); return; }
+  const v = el.dataset.v;
+  const heute = iso(new Date());
+  for (const c of picks) {
+    const t = topicOf(m, c.dataset.id);
+    if (!themaGelernt(t, v)) continue;
+    m.notes.push({ id: uid(), date: heute, done: `Gelernt (${GELERNT_TXT[v]}): ${t.title}`, todo: "", created: Date.now(), topicId: t.id });
+  }
+  closeModal(); commit();
+  showToast(`✓ ${picks.length} ${picks.length === 1 ? "Thema" : "Themen"} · ${GELERNT_TXT[v]}`);
 }

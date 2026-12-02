@@ -974,6 +974,7 @@ function openEventInfo(id) {
       <button type="button" class="btn ghost" data-act="evnote" data-id="${ev.id}">Notizen</button>
       <button type="button" class="btn ghost" data-act="evcancel" data-id="${ev.id}">Ausfall</button>
       <button type="button" class="btn" data-act="evopen" data-id="${ev.id}">Bearbeiten</button>
+      ${ev.topicId ? `<button type="button" class="btn ghost" data-act="lbgelernt" data-id="${ev.id}">${ev.gelernt ? "Gelernt ✓" : "Gelernt"}</button>` : ""}
     </div>`);
 }
 

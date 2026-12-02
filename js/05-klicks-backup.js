@@ -286,6 +286,9 @@ document.addEventListener("click", async (e) => {
     case "lernstandpaste": openLernstandModal(dec(el.dataset.m)); break;
     case "lernstandok": uebernehmeLernstand(dec(el.dataset.m)); break;
     case "tlearn": openLernModal(dec(el.dataset.m), id); break;
+    case "lbgelernt": openLernblockModal(id); break;
+    case "lbset": lernblockSetzen(id, el.dataset.v); break;
+    case "notelearn": notelernen(el); break;
     case "tlearnset": setzeGelernt(dec(el.dataset.m), id, el.dataset.v); break;
     case "weekplan": openWeekPlan(); break;
     case "weekplanapply": applyWeekPlan(); break;
@@ -1498,7 +1501,7 @@ document.addEventListener("submit", async (e) => {
     const slots = lernplanSlots(name, time, len);
     if (!slots.length) { showToast("Keine freien Lernzeiten gefunden"); return; }
     // Name bleibt der Modulname, damit ein Tipp auf den Block die richtige Notiz öffnet
-    for (const s of slots) state.events.push({ id: uid(), name, date: s.date, start: s.start, end: s.end, room: "Lernblock", desc: "Lernblock · " + s.topic });
+    for (const s of slots) state.events.push({ id: uid(), name, date: s.date, start: s.start, end: s.end, room: "Lernblock", desc: "Lernblock · " + s.topic, topicId: s.topicId });
     closeModal();
     commit();
     showToast(slots.length < openN
