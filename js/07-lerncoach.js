@@ -151,7 +151,8 @@ function unklarErledigen(name, id, pointId) {
 }
 
 // Lern-Prompt für NotebookLM aus den Daten dieses Moduls.
-// Gibt nur den Stand und den Rahmen vor. Was du heute willst, schreibst du selbst hinein, damit nichts festgelegt ist.
+// Gibt Stand und Rahmen vor. Was du heute willst, schreibst du selbst hinein.
+const SICHER_LABEL = { sicher: "sicher", wackelig: "wackelig", ueben: "muss üben", "": "nicht bewertet" };
 function lernPromptText(name) {
   const m = state.modules[name];
   const k = klausurOf(name);
@@ -165,6 +166,7 @@ function lernPromptText(name) {
     .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || (b.created || 0) - (a.created || 0))
     .slice(0, 3)
     .map((n) => `${notizTitel(name, m, n)}: ${kurz(String(n.done || "").split("\n").map((l) => l.trim().replace(/^[•\-]\s*/, "")).filter(Boolean).join(" · ") || "(keine Einträge)", 400)}`);
+  const themen = m.topics.map((t, i) => `  #${i + 1} ${t.title} – Stand ${STAND_TXT[t.stand || "offen"]}, ${SICHER_LABEL[t.sicher || ""]}, Priorität ${PRIO_TXT[t.prio || "mittel"]}`);
   const datum = k ? `${fmtD(parseIso(k.date))} (in ${tageBis(k.date)} Tagen)` : "noch nicht eingetragen";
   return [
     `Ich lerne für die Klausur in ${name}. Termin: ${datum}. Stand meiner Notizen: ${fmtD(new Date())}.`,
@@ -179,9 +181,17 @@ function lernPromptText(name) {
     "- Letzte Notizen:",
     ...(letzte.length ? letzte.map((l) => `  • ${l}`) : ["  keine"]),
     "",
+    "Meine Themen (die Nummer brauche ich für die Rückmeldung):",
+    ...(themen.length ? themen : ["  keine Themen angelegt"]),
+    "",
     "Was ich jetzt brauche: [hier in einem Satz eintragen, z. B. „Erkläre Thema X mit Beispiel“, „Prüfe mich zu Kapitel 3“, „Lernplan für 2 Stunden“]",
     "",
     "Richte Umfang und Form der Antwort nach meinem Wunsch oben. Wenn mein Wunsch fehlt oder unklar ist, frag mich zuerst kurz nach, statt eine feste Anzahl Aufgaben vorzugeben. Wenn meine Notizen und die Skripte sich widersprechen oder etwas fehlt, sag mir das.",
+    "",
+    "Wenn ich am Ende „Lernstand“ schreibe, antworte nur mit diesem Block, ohne weiteren Text. Eine Zeile pro Thema, nur für die Themen, die sich geändert haben. Format:",
+    "===LERNSTAND===",
+    "Nummer | offen/dran/fertig | sicher/wackelig/ueben | kurze Notiz (oder -)",
+    "===ENDE===",
   ].join("\n");
 }
 
@@ -225,6 +235,8 @@ function notebookCardHTML(name, m) {
       <button class="btn ghost" data-act="nbprompt" data-m="${n}">Lern-Prompt kopieren &amp; Notebook öffnen</button>
       <button class="btn ghost" data-act="notexport" data-m="${n}">Notizen als Markdown</button>
       <button class="btn ghost" data-act="lernplan" data-m="${n}">Lernplan anlegen</button>
+      <button class="btn ghost" data-act="themenpaste" data-m="${n}">Themen einfügen</button>
+      <button class="btn ghost" data-act="lernstandpaste" data-m="${n}">Lernstand aus KI</button>
     </div>
   </div>`;
 }
@@ -657,6 +669,8 @@ function coachCardHTML(only) {
         ${gap ? `<button class="btn ghost btn-sm" data-act="lueckeplan" data-v="${gap.von}" data-e="${gap.bis}" data-m="${enc(focus ? focus.name : only || "")}">Einplanen</button>` : ""}
       </div>
     </div>
+    <div class="sec-title" style="margin-top:10px">Heute üben</div>
+    ${uebenBlockHTML(only)}
     <details class="coach-fold" id="${detailKey}" ${coachOpen[detailKey] ? "open" : ""}>
       <summary>Fokus, Lernzeit &amp; Wissenslücken${unklar.length ? ` <span class="fold-n">${unklar.length}</span>` : ""}</summary>
       ${fokusSection}
@@ -751,4 +765,174 @@ function lerncoachHTML() {
     <div class="progress" style="height:6px"><div style="width:${Math.min(100, Math.round((today / goal) * 100))}%"></div></div>
     <div class="row" style="gap:8px;margin-top:12px"><button class="btn" data-act="coachgo">Zum Lerncoach</button></div>
   </div>`;
+}
+
+// ---------- Themen einfügen, Lernstand aus der KI, Gelernt abhaken ----------
+const LS_STAND = { offen: "offen", dran: "dran", fertig: "fertig" };
+const LS_SICHER = { sicher: "sicher", wackelig: "wackelig", ueben: "ueben", "üben": "ueben" };
+const PRIO_W = { hoch: 3, mittel: 2, niedrig: 1 };
+const SICHER_W = { ueben: 3, wackelig: 2, "": 2, sicher: 1 };
+let lernstandPending = null;
+
+// Aufzählungszeichen und Nummern vor einem Thema entfernen
+function cleanLine(l) { return l.trim().replace(/^(?:[-*•]|\d+[.)])\s+/, "").trim(); }
+
+async function kopiereText(text, okText) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (_) {}
+  showToast(ok ? okText : "Kopieren hat nicht geklappt");
+}
+
+function themenPromptText(name) {
+  return `Liste alle Themen auf, die in den Vorlesungsskripten dieses Notebooks für die Klausur ${name} vorkommen. Antworte nur mit der Liste: eine Zeile pro Thema, ohne Nummerierung, ohne Erklärungen und ohne Überschriften.`;
+}
+
+function openThemenModal(name) {
+  openModal(`<h3>Themen einfügen</h3>
+    <p class="muted" style="margin-top:0">Eine Zeile pro Thema. Aufzählungszeichen und Nummern werden entfernt, doppelte Themen übersprungen.</p>
+    <form data-form="themen" data-m="${enc(name)}">
+      <textarea name="liste" rows="8" required style="width:100%" placeholder="Thema 1&#10;Thema 2"></textarea>
+      <button class="btn wide">Themen anlegen</button>
+    </form>
+    <button class="btn ghost wide" style="margin-top:8px" data-act="themenprompt" data-m="${enc(name)}">Prompt für die Themenliste kopieren</button>`);
+}
+
+function openLernstandModal(name) {
+  openModal(`<h3>Lernstand aus der KI</h3>
+    <p class="muted" style="margin-top:0">Den Block aus der Antwort einfügen. Vorher siehst du eine Vorschau und entscheidest, was übernommen wird.</p>
+    <form data-form="lernstand" data-m="${enc(name)}">
+      <textarea name="stand" rows="8" required style="width:100%" placeholder="1 | dran | wackelig | Formel noch nicht hergeleitet"></textarea>
+      <button class="btn wide">Vorschau</button>
+    </form>`);
+}
+
+// Zeilen „Nummer | Stand | Sicherheit | Notiz“ lesen. Unbekanntes wird ignoriert, „-“ heißt unverändert.
+function lernstandParsen(name, text) {
+  const m = state.modules[name];
+  const out = [];
+  for (const raw of String(text || "").split("\n")) {
+    const teile = raw.split("|").map((x) => x.trim());
+    if (teile.length < 2) continue;
+    const nr = Number(teile[0].replace(/^#/, ""));
+    const t = Number.isInteger(nr) ? m.topics[nr - 1] : null;
+    if (!t) continue;
+    const st = (teile[1] || "").toLowerCase();
+    const si = (teile[2] || "").toLowerCase();
+    const notiz = teile.slice(3).join(" | ").trim();
+    out.push({
+      t,
+      stand: LS_STAND[st] || null,
+      sicher: LS_SICHER[si] || null,
+      notiz: notiz === "-" ? "" : notiz,
+    });
+  }
+  return out;
+}
+
+function lernstandVorschau(name, text) {
+  const eintraege = lernstandParsen(name, text);
+  if (!eintraege.length) { showToast("Kein Lernstand erkannt. Erwartet: Nummer | Stand | Sicherheit | Notiz"); return; }
+  lernstandPending = { name, eintraege };
+  openModal(`<h3>Vorschau</h3>
+    <p class="muted" style="margin-top:0">Nur angehakte Zeilen werden übernommen.</p>
+    ${eintraege.map((e, i) => `<label class="listrow" style="align-items:flex-start;gap:8px">
+      <input type="checkbox" data-ls="${i}" checked style="margin-top:4px">
+      <div class="grow"><b>${esc(e.t.title)}</b>
+        <div class="muted" style="font-size:13px">${e.stand ? `Stand: ${STAND_TXT[e.t.stand || "offen"]} → ${STAND_TXT[e.stand]}` : ""}${e.sicher ? `${e.stand ? " · " : ""}Sicherheit: ${SICHER_TXT[e.t.sicher || ""]} → ${SICHER_TXT[e.sicher]}` : ""}</div>
+        ${e.notiz ? `<div class="muted" style="font-size:13px">Notiz: ${esc(e.notiz)}</div>` : ""}
+      </div></label>`).join("")}
+    <button class="btn wide" data-act="lernstandok" data-m="${enc(name)}">Übernehmen</button>`);
+}
+
+function uebernehmeLernstand(name) {
+  const p = lernstandPending;
+  const m = state.modules[name];
+  if (!p || p.name !== name || !m) return;
+  let n = 0;
+  document.querySelectorAll("[data-ls]").forEach((c) => {
+    if (!c.checked) return;
+    const e = p.eintraege[Number(c.dataset.ls)];
+    if (!e) return;
+    if (e.stand) e.t.stand = e.stand;
+    if (e.sicher) e.t.sicher = e.sicher;
+    if (e.stand || e.sicher) e.t.zuletzt = iso(new Date());
+    if (e.notiz) m.notes.push({ id: uid(), date: iso(new Date()), done: e.notiz, todo: "", created: Date.now(), topicId: e.t.id });
+    n++;
+  });
+  lernstandPending = null;
+  closeModal(); commit();
+  showToast(n ? `✓ Lernstand bei ${n} ${n === 1 ? "Thema" : "Themen"} übernommen` : "Nichts ausgewählt");
+}
+
+// Formulare aus diesem Teil: Themen-Liste und Lernstand-Block
+function lernFormSubmit(f, data) {
+  const name = dec(f.dataset.m);
+  const m = state.modules[name];
+  if (!m) return;
+  if (f.dataset.form === "themen") {
+    const seen = new Set(m.topics.map((t) => t.title.trim().toLowerCase()));
+    let neu = 0;
+    for (const raw of String(data.liste || "").split("\n")) {
+      const title = cleanLine(raw).slice(0, 200);
+      if (!title || seen.has(title.toLowerCase())) continue;
+      seen.add(title.toLowerCase());
+      m.topics.push({ id: uid(), title, done: false, stand: "offen", sicher: "", prio: "mittel" });
+      neu++;
+    }
+    closeModal(); commit();
+    showToast(neu ? `✓ ${neu} ${neu === 1 ? "Thema" : "Themen"} angelegt` : "Keine neuen Themen gefunden");
+    return;
+  }
+  if (f.dataset.form === "lernstand") lernstandVorschau(name, data.stand);
+}
+
+// Gelernt: drei Antworten, die die Sicherheit des Themas setzen
+function openLernModal(name, id) {
+  const m = state.modules[name];
+  const t = m && topicOf(m, id);
+  if (!t) return;
+  openModal(`<h3>Gelernt: ${esc(t.title)}</h3>
+    <p class="muted" style="margin-top:0">Wie lief es?</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      <button class="btn" data-act="tlearnset" data-m="${enc(name)}" data-id="${id}" data-v="gut">Gut</button>
+      <button class="btn ghost" data-act="tlearnset" data-m="${enc(name)}" data-id="${id}" data-v="geht">Geht so</button>
+      <button class="btn ghost" data-act="tlearnset" data-m="${enc(name)}" data-id="${id}" data-v="noch">Noch nicht</button>
+    </div>`);
+}
+
+function setzeGelernt(name, id, v) {
+  const m = state.modules[name];
+  const t = m && topicOf(m, id);
+  const sicher = { gut: "sicher", geht: "wackelig", noch: "ueben" }[v];
+  if (!t || !sicher) return;
+  t.sicher = sicher;
+  if ((t.stand || "offen") === "offen") t.stand = "dran";
+  t.zuletzt = iso(new Date());
+  closeModal(); commit();
+  showToast(v === "gut" ? "✓ Gut gelernt" : v === "geht" ? "Bleibt auf dem Plan" : "Kommt bald wieder");
+}
+
+// Heute üben: offene Themen nach Priorität, Sicherheit und Nähe der Klausur
+function uebenListe(only) {
+  const out = [];
+  for (const [name, m] of Object.entries(state.modules)) {
+    if (m.archived || (only && name !== only)) continue;
+    const k = klausurOf(name);
+    const eile = k ? 1 + 14 / Math.max(1, tageBis(k.date)) : 1;
+    for (const t of m.topics) {
+      if ((t.stand || "offen") === "fertig") continue;
+      const score = (PRIO_W[t.prio || "mittel"] || 2) * (SICHER_W[t.sicher || ""] ?? 2) * eile;
+      out.push({ name, m, t, score });
+    }
+  }
+  return out.sort((a, b) => b.score - a.score).slice(0, 5);
+}
+
+function uebenBlockHTML(only) {
+  const liste = uebenListe(only);
+  if (!liste.length) return `<div class="muted">Keine offenen Themen. Lege Themen im Modul an oder füge eine Liste ein.</div>`;
+  return liste.map((x) => `<div class="listrow" style="align-items:center;gap:8px">
+    <div class="grow"><b>${esc(x.t.title)}</b><div class="muted" style="font-size:12px">${esc(x.name)} · ${PRIO_TXT[x.t.prio || "mittel"]} · ${SICHER_TXT[x.t.sicher || ""]}</div></div>
+    <button class="btn btn-sm" data-act="tlearn" data-m="${enc(x.name)}" data-id="${x.t.id}">Gelernt</button>
+  </div>`).join("");
 }

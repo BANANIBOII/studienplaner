@@ -281,6 +281,12 @@ document.addEventListener("click", async (e) => {
     case "nbprompt": await lernPromptKopieren(dec(el.dataset.m)); break;
     case "notexport": exportModuleNotes(dec(el.dataset.m)); break;
     case "lernplan": openLernplanModal(dec(el.dataset.m)); break;
+    case "themenpaste": openThemenModal(dec(el.dataset.m)); break;
+    case "themenprompt": await kopiereText(themenPromptText(dec(el.dataset.m)), "Themen-Prompt kopiert"); break;
+    case "lernstandpaste": openLernstandModal(dec(el.dataset.m)); break;
+    case "lernstandok": uebernehmeLernstand(dec(el.dataset.m)); break;
+    case "tlearn": openLernModal(dec(el.dataset.m), id); break;
+    case "tlearnset": setzeGelernt(dec(el.dataset.m), id, el.dataset.v); break;
     case "weekplan": openWeekPlan(); break;
     case "weekplanapply": applyWeekPlan(); break;
     case "wdhmark": wdhMarkieren(dec(el.dataset.m), el.dataset.id); break;
@@ -1481,6 +1487,7 @@ document.addEventListener("submit", async (e) => {
     commit();
     return;
   }
+  if (f.dataset.form === "themen" || f.dataset.form === "lernstand") { lernFormSubmit(f, data); return; }
   if (f.dataset.form === "lernplan") {
     const name = dec(f.dataset.m);
     const mod = state.modules[name];

@@ -1661,6 +1661,7 @@ function topicCard(name, t) {
       <button type="button" class="btn ghost btn-sm" data-act="tstand" data-id="${t.id}" data-m="${enc(name)}">${STAND_TXT[t.stand || "offen"]}</button>
       <button type="button" class="btn ghost btn-sm" data-act="tsicher" data-id="${t.id}" data-m="${enc(name)}">${SICHER_TXT[t.sicher || ""]}</button>
       <button type="button" class="btn ghost btn-sm" data-act="tprio" data-id="${t.id}" data-m="${enc(name)}">${PRIO_TXT[t.prio || "mittel"]}</button>
+      <button type="button" class="btn btn-sm" data-act="tlearn" data-id="${t.id}" data-m="${enc(name)}">Gelernt</button>
     </div>
   </div>`;
 }
