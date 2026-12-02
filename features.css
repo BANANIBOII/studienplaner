@@ -1385,7 +1385,6 @@ mark { background: color-mix(in srgb, var(--accent) 32%, transparent); color: in
 .listbtn .muted mark { color: inherit; }
 
 /* Lerncoach */
-.coach-focus { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 12px; margin-top: 10px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
 /* Lerncoach: Tagesziel und Verlauf oben in Reiter und Modul */
 .ch-wrap { margin-top: 12px; }
 .ch-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 14px; }
@@ -1407,6 +1406,25 @@ mark { background: color-mix(in srgb, var(--accent) 32%, transparent); color: in
 .unklar-row .btn-sm { flex: none; padding: 4px 8px; }
 .note-split { margin: 10px 0 14px; }
 .note-split summary { cursor: pointer; opacity: .8; font-size: 13px; margin-bottom: 6px; }
+
+/* Lerncoach: kompakter Heute-Kopf mit den drei nächsten Schritten */
+.ch-today { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.ch-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.ch-row > .grow { min-width: 0; }
+.ch-row b { display: block; font-size: 14px; }
+.ch-row .muted { font-size: 12px; line-height: 1.4; }
+.ch-row .btn { flex: none; }
+
+/* Auffrischung: eine Notiz nach der anderen, Antwort erst auf Tippen */
+.review-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.review-progress { height: 6px; margin: 8px 0 0; }
+.review-hint { margin: 16px 0; font-size: 14px; color: var(--muted); line-height: 1.5; }
+.review-quote { margin: 12px 0; padding: 12px 14px; border-left: 3px solid var(--accent); border-radius: 10px; background: var(--bg); white-space: pre-wrap; line-height: 1.55; font-size: 14px; }
+.review-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.review-actions .btn { flex: 1 1 auto; }
+.review-stat { display: flex; gap: 22px; margin: 14px 0; }
+.review-stat b { display: block; font-size: 22px; }
+.review-stat .muted { font-size: 12px; }
 
 /* Lerncoach: Auffrischungsliste ein- und ausklappbar */
 .coach-fold { margin-top: 14px; }

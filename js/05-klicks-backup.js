@@ -287,6 +287,13 @@ document.addEventListener("click", async (e) => {
     case "wdhgood": wdhBewerten(dec(el.dataset.m), el.dataset.id, "good"); break;
     case "wdhagain": wdhBewerten(dec(el.dataset.m), el.dataset.id, "again"); break;
     case "unklarok": unklarErledigen(dec(el.dataset.m), el.dataset.id, el.dataset.p); break;
+    case "reviewstart": reviewStart(el.dataset.m ? m : null); break;
+    case "reviewshow": reviewShowAnswer(); break;
+    case "reviewgood": reviewStep("good"); break;
+    case "reviewagain": reviewStep("again"); break;
+    case "reviewskip": reviewStep(null); break;
+    case "reviewclose": reviewClose(); break;
+    case "lueckeplan": planGap(el.dataset.v, el.dataset.e, m); break;
     case "lcopen": ui.tab = "protokolle"; ui.modOpen = dec(el.dataset.m); ui.topicOpen = null; commit(); window.scrollTo(0, 0); break;
     case "dtoday": ui.dayDate = iso(new Date()); ui.anim = null; render(); break;
     case "planview": planToggle(); break;

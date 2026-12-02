@@ -1091,6 +1091,7 @@ function hideModal() {
   ui.noteFor = null;
   ui.noteWindow = false;
   ui.editNote = null;
+  if (window.reviewReset) reviewReset();   // eine offene Auffrischungs-Sitzung endet mit dem Fenster
   const m = root.querySelector(".modal");
   if (m && !m.classList.contains("out")) {
     const sh = m.querySelector(".sheet");

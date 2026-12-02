@@ -116,7 +116,7 @@ function notizTitel(name, m, n) {
 
 // Rückmeldung nach dem Wiederholen: „Gewusst“ verlängert das Intervall, „Nochmal“
 // holt die Notiz morgen wieder. Die Ease-Zahl merkt sich, wie leicht die Notiz fällt.
-function wdhBewerten(name, id, result) {
+function wdhBewerten(name, id, result, quiet) {
   const n = state.modules[name] && state.modules[name].notes.find((x) => x.id === id);
   if (!n) return;
   const base = wdhInterval(n);
@@ -125,14 +125,14 @@ function wdhBewerten(name, id, result) {
     n.wdhEase = Math.max(1.3, (Number(n.wdhEase) || 2.3) - 0.25);
     n.wdhIv = 1;
     commit();
-    showToast("Morgen noch einmal · Intervall zurückgesetzt");
+    if (!quiet) showToast("Morgen noch einmal · Intervall zurückgesetzt");
     return;
   }
   const ease = Math.min(3, (Number(n.wdhEase) || 2.3) + 0.12);
   n.wdhEase = ease;
   n.wdhIv = Math.min(WDH_MAX, Math.max(2, Math.round(base * ease)));
   commit();
-  showToast(`✓ Wiederholt · nächste Auffrischung in ${n.wdhIv} ${n.wdhIv === 1 ? "Tag" : "Tagen"}`);
+  if (!quiet) showToast(`✓ Wiederholt · nächste Auffrischung in ${n.wdhIv} ${n.wdhIv === 1 ? "Tag" : "Tagen"}`);
 }
 // Alter Knopf bleibt als „Gewusst“ erhalten
 function wdhMarkieren(name, id) { wdhBewerten(name, id, "good"); }
@@ -428,6 +428,22 @@ function applyWeekPlan() {
   commit();
   showToast(`${list.length} ${list.length === 1 ? "Lernblock" : "Lernblöcke"} in den Kalender gelegt`);
 }
+// Freie Lücke aus dem Coach direkt als Lernblock einplanen (höchstens 60 Minuten).
+// Beginnt erst ab jetzt, bleibt in der Lücke und weicht belegten Zeiten aus.
+function planGap(von, bis, name) {
+  const date = iso(new Date());
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  let s = Math.ceil(Math.max(Number(von) || 0, nowMin) / 15) * 15;
+  const len = Math.min(60, Math.floor(((Number(bis) || 0) - s) / 15) * 15);
+  if (len < 30) { showToast("Die Lücke ist zu kurz für einen Lernblock."); return; }
+  for (let guard = 0; guard < 8 && lernSlotBusy(date, s, s + len); guard++) s += 15;
+  if (s + len > Number(bis)) { showToast("Die Lücke ist inzwischen belegt."); return; }
+  const mod = name && state.modules[name] ? name : "";
+  state.events.push({ id: uid(), name: mod || "Lernzeit", date, start: s, end: s + len, room: "Lernblock", desc: "Lernblock" + (mod ? " · " + mod : "") });
+  commit();
+  showToast(`Lernblock ${fmtMin(s)}–${fmtMin(s + len)} eingeplant`);
+}
 
 // Dashboard-Karte „Prüfungsreife“ mit Wochenlast
 function cockpitHTML() {
@@ -466,6 +482,86 @@ function cockpitHTML() {
   </div>`;
 }
 
+// ---------- Geführte Auffrischung ----------
+// Eine Notiz nach der anderen, die Antwort erst auf Tippen: so wird aus der Liste eine
+// kurze Runde, die auch in zehn Minuten passt – und das Tagesziel bekommt Inhalt.
+let review = null;
+// Läuft beim Schließen des Fensters: Zurück-Taste, Tipp auf den Hintergrund, anderes Fenster.
+// So bleibt kein halber Sitzungszustand zurück.
+function reviewReset() {
+  review = null;
+}
+function reviewStart(only) {
+  const items = wiederholungen(only || null).map((x) => ({ name: x.name, m: x.m, n: x.n }));
+  if (!items.length) {
+    showToast(only ? "Nichts zur Auffrischung in diesem Modul." : "Nichts zur Auffrischung – alles aktuell.");
+    return;
+  }
+  review = { only: only || "", items, i: 0, show: false, good: 0, again: 0 };
+  openModal(reviewSheetHTML());
+}
+// Nur das Fenster neu zeichnen: die Ansicht dahinter bleibt, wo sie ist.
+function reviewDraw() {
+  const sheet = document.querySelector("#modalRoot .sheet");
+  if (review && sheet) sheet.innerHTML = reviewSheetHTML();
+}
+function reviewShowAnswer() {
+  if (!review) return;
+  review.show = true;
+  reviewDraw();
+}
+function reviewStep(result) {
+  if (!review) return;
+  const it = review.items[review.i];
+  if (result && it) {
+    if (result === "good") review.good++;
+    else review.again++;
+    wdhBewerten(it.name, it.n.id, result, true);   // Rückmeldung gibt die Auswertung am Ende
+  }
+  review.i++;
+  review.show = false;
+  reviewDraw();
+}
+function reviewClose() {
+  closeModal();   // setzt die Sitzung über reviewReset zurück
+}
+function reviewSheetHTML() {
+  const total = review.items.length;
+  const goal = coachGoal();
+  const hist = coachHistory(review.only || null);
+  const today = hist[hist.length - 1].total;
+  if (review.i >= total) {
+    return `<h3>Auffrischung geschafft</h3>
+      <p class="muted" style="margin-top:0">${coachPlural(total, "Notiz", "Notizen")} durchgegangen.</p>
+      <div class="review-stat">
+        <div><b>${review.good}</b><span class="muted">gewusst</span></div>
+        <div><b>${review.again}</b><span class="muted">nochmal</span></div>
+        <div><b>${today} von ${goal}</b><span class="muted">heute</span></div>
+      </div>
+      <p class="muted">${review.again ? "Was du auf „Nochmal“ gesetzt hast, kommt morgen wieder." : "Alles gewusst – die Abstände sind gewachsen."}</p>
+      <button class="btn wide" data-act="reviewclose">Fertig</button>`;
+  }
+  const it = review.items[review.i];
+  const offen = noteUnklar(it.n).filter((p) => !p.done && p.text.trim());
+  const body = String(it.n.done || "").trim();
+  const hint = body || offen.length ? "Was weißt du noch? Denk kurz nach, dann zeig die Notiz." : "Diese Notiz hat keinen Text – überspringen ist hier richtig.";
+  return `<div class="review-top"><span class="muted">Auffrischung ${review.i + 1} von ${total}</span><span class="muted">${today} von ${goal} heute</span></div>
+    <div class="progress review-progress"><div style="width:${Math.round((review.i / total) * 100)}%"></div></div>
+    <div style="margin-top:14px"><span class="pdot" style="background:${it.m.color}"></span> <b>${esc(it.name)}</b></div>
+    <div class="muted" style="font-size:13px">${esc(notizTitel(it.name, it.m, it.n))}</div>
+    ${review.show
+      ? `${body ? `<div class="review-quote">${esc(body)}</div>` : ""}
+        ${offen.length ? `<div class="sec-title">Unklar</div>${offen.map((p) => `<div class="listrow">${esc(p.text.trim())}</div>`).join("")}` : ""}`
+      : `<p class="review-hint">${hint}</p>`}
+    <div class="review-actions">
+      ${review.show
+        ? `<button class="btn" data-act="reviewgood">Gewusst</button><button class="btn ghost" data-act="reviewagain">Nochmal</button>`
+        : `<button class="btn" data-act="reviewshow">Notiz zeigen</button>`}
+      <button class="btn ghost btn-sm" data-act="reviewskip">Überspringen</button>
+    </div>
+    <div style="margin-top:14px"><button class="btn ghost btn-sm" data-act="reviewclose">Beenden</button></div>`;
+}
+
 // Lerncoach-Karte. Ohne Angabe für den Reiter (alle Module), mit Modulnamen für das Modul-Detail.
 function coachCardHTML(only) {
   if (!Object.keys(state.modules).length) return "";
@@ -478,23 +574,20 @@ function coachCardHTML(only) {
   const readyList = pruefungsreife().filter((r) => !only || r.name === only);
   const ready = readyList[0] || null;
   const avg = readyList.length ? Math.round(readyList.reduce((n, r) => n + r.score, 0) / readyList.length) : 0;
+  const gap = luecken[0] || null;
+  const detailKey = "coachFold-detail" + (only ? "-" + enc(only) : "-all");
 
-  const fokusBlock = focus
-    ? `<div class="coach-focus" style="border-left:6px solid ${focus.m.color}">
-        <span class="muted">Klausur in ${focus.tage} ${focus.tage === 1 ? "Tag" : "Tagen"} · ${focus.offen} offene ${focus.offen === 1 ? "Thema" : "Themen"}</span>
-        <b style="font-size:1.15rem">${esc(focus.name)}</b>
-        <span>Empfehlung: ${focus.proTag} ${focus.proTag === 1 ? "Thema" : "Themen"} pro Tag bis zur Prüfung</span>
-        <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn" data-act="nbprompt" data-m="${enc(focus.name)}">Lern-Prompt kopieren</button><button class="btn ghost" data-act="lernplan" data-m="${enc(focus.name)}">Lernplan anlegen</button></div>
+  // Der Kopf sagt Modul, Tage und Tempo schon – hier bleiben Termin und Prompt.
+  const fokusSection = focus
+    ? `<div class="sec-title" style="margin-top:6px">Fokus heute</div>
+      <div class="listrow" style="align-items:center;gap:8px">
+        <div class="grow"><b>${esc(focus.name)}</b><div class="muted">Klausur am ${fmtD(parseIso(focus.k.date))} · ${focus.offen} offene ${focus.offen === 1 ? "Thema" : "Themen"}</div></div>
+        <button class="btn ghost btn-sm" data-act="nbprompt" data-m="${enc(focus.name)}">Lern-Prompt</button>
       </div>`
-    : `<div class="muted">${only ? "Kein Klausurtermin für dieses Modul. Lege eine Klausur als To-Do an (Art „Klausur“, Modul wählen), dann rechnet der Coach damit." : "Lege eine Klausur an (To-Do, Art „Klausur“, mit Modul). Dann zeige ich hier das dringendste Modul."}</div>`;
-
-  // In Reiter und Modul nur die ersten drei Zeilen, der Rest hinter „Mehr“ – sonst wird die Karte zu lang
-  const lcMore = (rows, n = 3) => (rows.length > n
-    ? rows.slice(0, n).join("") + `<details class="coach-fold lc-more"><summary>Mehr <span class="fold-n">${rows.length - n}</span></summary>${rows.slice(n).join("")}</details>`
-    : rows.join(""));
+    : "";
 
   const lueckenBlock = luecken.length
-    ? lcMore(luecken.map((l) => `<div class="listrow">Freie Lernzeit von ${fmtMin(l.von)} bis ${fmtMin(l.bis)}${fokusName ? ` – ideal für ${esc(fokusName)}` : ""}</div>`))
+    ? luecken.map((l) => `<div class="listrow" style="align-items:center;gap:8px"><div class="grow">Freie Lernzeit von ${fmtMin(l.von)} bis ${fmtMin(l.bis)}${fokusName ? ` – ideal für ${esc(fokusName)}` : ""}</div><button class="btn ghost btn-sm" data-act="lueckeplan" data-v="${l.von}" data-e="${l.bis}" data-m="${enc(fokusName || only || "")}">Einplanen</button></div>`).join("")
     : `<div class="muted">Heute keine Lücke von 45 Minuten mehr.</div>`;
 
   const wdhBlock = wdh.length
@@ -509,18 +602,12 @@ function coachCardHTML(only) {
       </div>`).join("") + (wdh.length > 8 ? `<div class="muted">… und ${wdh.length - 8} weitere</div>` : "")
     : `<div class="muted">Heute steht nichts zur Auffrischung an.</div>`;
 
-  const wdhKey = "coachFold-wdh" + (only ? "-" + enc(only) : "-all");
-  const wdhFold = `<details class="coach-fold" id="${wdhKey}" ${coachOpen[wdhKey] ? "open" : ""}>
-    <summary>Zur Auffrischung${wdh.length ? ` <span class="fold-n">${wdh.length}</span>` : ""}</summary>
-    ${wdhBlock}
-  </details>`;
-
   const unklarBlock = unklar.length
-    ? lcMore(unklar.map((x) => `<div class="listrow" style="align-items:center;gap:8px">
+    ? unklar.map((x) => `<div class="listrow" style="align-items:center;gap:8px">
         <div class="grow"><b>${esc(x.p.text.trim())}</b><div class="muted" style="font-size:12px">${esc(notizTitel(x.name, x.m, x.n))}</div></div>
         <button class="btn ghost btn-sm" data-act="lcopen" data-m="${enc(x.name)}">Öffnen</button>
         <button class="btn btn-sm" data-act="unklarok" data-m="${enc(x.name)}" data-id="${x.n.id}" data-p="${esc(x.p.id)}">Abhaken</button>
-      </div>`))
+      </div>`).join("")
     : `<div class="muted">Keine offenen Wissenslücken. Trag im Notizfenster unter „Unklar“ ein, was du vertiefen willst.</div>`;
 
   return `<div class="card ${only ? "coach-module" : "lerncoach"}">
@@ -529,13 +616,33 @@ function coachCardHTML(only) {
       ${only && ready ? `<span class="ready-pill" style="color:${ready.color};border-color:${ready.color}">${ready.status}</span>` : readyList.length ? `<span class="muted">Ø ${avg} % Prüfungsreife</span>` : ""}
     </div>
     ${coachBarsHTML(only)}
-    <div class="sec-title" style="margin-top:12px">Fokus heute</div>
-    ${fokusBlock}
-    <div class="sec-title" style="margin-top:14px">Freie Lernzeit heute</div>
-    ${lueckenBlock}
-    ${wdhFold}
-    <div class="sec-title" style="margin-top:14px">Offene Wissenslücken</div>
-    ${unklarBlock}
+    <div class="ch-today">
+      <div class="ch-row">
+        <div class="grow"><b>${wdh.length ? `${coachPlural(wdh.length, "Notiz", "Notizen")} zur Auffrischung` : "Nichts aufzufrischen"}</b>
+          <div class="muted">${wdh.length ? "Kurze Runde: Notiz ansehen, dann Gewusst oder Nochmal." : "Alles aktuell – die nächste Runde kommt von selbst."}</div></div>
+        ${wdh.length ? `<button class="btn btn-sm" data-act="reviewstart"${only ? ` data-m="${enc(only)}"` : ""}>Auffrischen</button>` : ""}
+      </div>
+      <div class="ch-row">
+        <div class="grow"><b>${focus ? esc(focus.name) : "Kein Klausurtermin"}</b>
+          <div class="muted">${focus ? `Klausur in ${coachPlural(focus.tage, "Tag", "Tagen")} · ${focus.offen} offene ${focus.offen === 1 ? "Thema" : "Themen"} · ${focus.proTag} pro Tag` : only ? "Lege eine Klausur als To-Do an (Art „Klausur“, Modul wählen)." : "Lege eine Klausur an (To-Do, Art „Klausur“, mit Modul)."}</div></div>
+        ${focus ? `<button class="btn ghost btn-sm" data-act="lernplan" data-m="${enc(focus.name)}">Lernplan</button>` : ""}
+      </div>
+      <div class="ch-row">
+        <div class="grow"><b>${gap ? `${fmtMin(gap.von)}–${fmtMin(gap.bis)} frei` : "Keine Lücke mehr heute"}</b>
+          <div class="muted">${gap ? "Direkt als Lernblock in den Kalender legen." : "Der Coach meldet sich wieder, wenn Zeit frei wird."}</div></div>
+        ${gap ? `<button class="btn ghost btn-sm" data-act="lueckeplan" data-v="${gap.von}" data-e="${gap.bis}" data-m="${enc(focus ? focus.name : only || "")}">Einplanen</button>` : ""}
+      </div>
+    </div>
+    <details class="coach-fold" id="${detailKey}" ${coachOpen[detailKey] ? "open" : ""}>
+      <summary>Fokus, Lernzeit &amp; Wissenslücken${unklar.length ? ` <span class="fold-n">${unklar.length}</span>` : ""}</summary>
+      ${fokusSection}
+      <div class="sec-title" style="margin-top:14px">Freie Lernzeit heute</div>
+      ${lueckenBlock}
+      <div class="sec-title" style="margin-top:14px">Zur Auffrischung${wdh.length ? ` <span class="fold-n">${wdh.length}</span>` : ""}</div>
+      ${wdhBlock}
+      <div class="sec-title" style="margin-top:14px">Offene Wissenslücken</div>
+      ${unklarBlock}
+    </details>
   </div>`;
 }
 
