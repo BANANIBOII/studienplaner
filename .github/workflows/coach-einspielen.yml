@@ -1,0 +1,37 @@
+name: Coach einspielen
+on: push
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Patch prüfen und anwenden
+        shell: bash
+        run: |
+          set -euo pipefail
+          sed -i 's/^$/ /' .push/coach.patch
+          echo "d9ae5eada0580c3d9acf27e5c75ecde8f23c597b2f1289a3a01a4d02569d6cb7  .push/coach.patch" | sha256sum -c -
+          git apply --check .push/coach.patch
+          git apply .push/coach.patch
+          check() { test "$(git hash-object "$1")" = "$2" || { echo "Hash falsch: $1"; exit 1; }; }
+          check features.css c8e27337a1fcb80462eea56258c08669c04e7823
+          check index.html d4378fc0267807a501be37a563350304a3a557c3
+          check sw.js 24f0883b79543fe882698fe50fe51b2ae2266ce8
+          check js/03-einstellungen.js 4de61f7583a905f9c3d65eeccfe8ca54ef21bb78
+          check js/05-klicks-backup.js f0ebb6b042d40d2f6e9045c9bc254cc109467537
+          check js/07-lerncoach.js 9a101678982135d3b8bcb383d09ddf3e04107c65
+          git config user.name "BANANIBOII"
+          git config user.email "352151521+BANANIBOII@users.noreply.github.com"
+          git rm -r --quiet .push .github/workflows/coach-einspielen.yml
+          git add -A
+          git commit -q -m "Lerncoach: Auffrischungs-Sitzung, Heute-Kopf und Lücken-Planer" -m "Die Auffrischungsliste wird eine geführte Runde: Notiz erst auf Tippen sichtbar, dann Gewusst oder Nochmal, mit Fortschritt und Auswertung am Ende. Bewertet wird über das vorhandene Intervall, die Toasts entfallen während der Runde. Eine offene Sitzung endet mit dem Fenster (Hintergrund, Zurück) über reviewReset.
+
+Oben im Coach stehen nur noch die drei nächsten Schritte (Auffrischen, Fokus mit Lernplan, freie Lücke mit Einplanen); Fokus, Lernzeit, Auffrischungsliste und Wissenslücken liegen in einer Klappe, verschachtelte Klappen entfallen. Die freie Lücke legt mit einem Tipp einen Lernblock (max. 60 Min) in den Kalender, der belegten Zeiten ausweicht.
+
+🤖 Generated with Codebuff
+Co-Authored-By: Codebuff <noreply@codebuff.com>"
+          git push origin HEAD:main
