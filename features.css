@@ -1847,3 +1847,7 @@ body.look-m3 .linkcard { border-width: 0 0 0 3px; border-radius: 24px; }
 .donebox[open] > summary::before { transform: rotate(45deg) translateY(0); }
 .coach-fold > summary::after { margin: 0 0 0 8px; transform: rotate(-45deg); }
 .coach-fold[open] > summary::after { transform: rotate(45deg); }
+
+/* Themen: Stand, Sicherheit, Priorität per Tipp (Zeile unter dem Titel) */
+.topic-card { flex-wrap: wrap; }
+.tstatus { display: flex; gap: 6px; flex-wrap: wrap; flex-basis: 100%; margin-top: 8px; }

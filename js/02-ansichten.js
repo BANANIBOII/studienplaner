@@ -1556,9 +1556,15 @@ function openModuleEdit(name) {
 // Fortschritt: ein Thema ist fertig, wenn alle seine Einträge abgehakt sind
 function topicEntries(m, tid) { return m.notes.filter((x) => x.topicId === tid); }
 function topicComplete(m, t) {
-  const es = topicEntries(m, t.id);
-  return es.length > 0 && es.every((x) => x.checked);
+  return (t.stand || "offen") === "fertig";
 }
+// Tipp-Felder am Thema: Stand, Sicherheit, Priorität. Jeder Tipp schaltet zum nächsten Wert weiter.
+const STAND = ["offen", "dran", "fertig"];
+const STAND_TXT = { offen: "Offen", dran: "Dran", fertig: "Fertig" };
+const SICHER = ["", "sicher", "wackelig", "ueben"];
+const SICHER_TXT = { "": "Sicherheit?", sicher: "Sicher", wackelig: "Wackelig", ueben: "Üben" };
+const PRIO = ["mittel", "hoch", "niedrig"];
+const PRIO_TXT = { mittel: "Mittel", hoch: "Hoch", niedrig: "Niedrig" };
 
 // Zahl am Kalender-Reiter: offene Aufgaben bis Sonntag (überfällige eingeschlossen)
 function syncTabBadge() {
@@ -1651,6 +1657,11 @@ function topicCard(name, t) {
       <div class="muted">${es.length} ${es.length === 1 ? "Eintrag" : "Einträge"}</div></div>
     ${complete ? `<span class="pct" style="background:${m.color};color:${textOn(m.color)}">${ICON.check} 100 %</span>` : ""}
     <span class="chev">›</span>
+    <div class="tstatus">
+      <button type="button" class="btn ghost btn-sm" data-act="tstand" data-id="${t.id}" data-m="${enc(name)}">${STAND_TXT[t.stand || "offen"]}</button>
+      <button type="button" class="btn ghost btn-sm" data-act="tsicher" data-id="${t.id}" data-m="${enc(name)}">${SICHER_TXT[t.sicher || ""]}</button>
+      <button type="button" class="btn ghost btn-sm" data-act="tprio" data-id="${t.id}" data-m="${enc(name)}">${PRIO_TXT[t.prio || "mittel"]}</button>
+    </div>
   </div>`;
 }
 

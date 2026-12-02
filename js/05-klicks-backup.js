@@ -428,6 +428,18 @@ document.addEventListener("click", async (e) => {
       state.settings.breaks = state.settings.breaks.filter((x) => x.id !== b.id);
       commit(); break;
     }
+    case "tstand":
+    case "tsicher":
+    case "tprio": {
+      const m = state.modules[dec(el.dataset.m)];
+      const t = m && topicOf(m, id);
+      if (!t) break;
+      const [liste, feld, start] = act === "tstand" ? [STAND, "stand", "offen"]
+        : act === "tsicher" ? [SICHER, "sicher", ""] : [PRIO, "prio", "mittel"];
+      const cur = t[feld] ?? start;
+      t[feld] = liste[(liste.indexOf(cur) + 1) % liste.length];
+      commit(); break;
+    }
     case "tdone": {
       const t = state.todos.find((x) => x.id === id);
       if (!t) break;

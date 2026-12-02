@@ -620,6 +620,13 @@ function normalize(s) {
   for (const m of Object.values(out.modules)) {
     m.topics = m.topics || [];
     m.notes = m.notes || [];
+    // Themen-Stand: bisher aus den Notizen abgeleitet, jetzt am Thema gespeichert (einmalig übernommen)
+    m.topics.forEach((t) => {
+      if (!t.stand) {
+        const es = m.notes.filter((x) => x.topicId === t.id);
+        t.stand = es.length && es.every((x) => x.checked) ? "fertig" : es.length ? "dran" : "offen";
+      }
+    });
     delete m.checklist;
     // Altes getrenntes Feld „noch zu lernen“ wird in den Notiztext übernommen
     m.notes.forEach((n) => {
