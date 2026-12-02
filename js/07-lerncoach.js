@@ -150,15 +150,39 @@ function unklarErledigen(name, id, pointId) {
   showToast("✓ Abgehakt");
 }
 
-// Lern-Prompt für NotebookLM aus den Daten dieses Moduls
+// Lern-Prompt für NotebookLM aus den Daten dieses Moduls.
+// Gibt nur den Stand und den Rahmen vor. Was du heute willst, schreibst du selbst hinein, damit nichts festgelegt ist.
 function lernPromptText(name) {
   const m = state.modules[name];
   const k = klausurOf(name);
+  const kurz = (s, max) => (s.length > max ? s.slice(0, max - 1) + "…" : s);
   const erledigt = m.topics.filter((t) => topicComplete(m, t)).map((t) => t.title);
   const offen = m.topics.filter((t) => !topicComplete(m, t)).map((t) => t.title);
   const unklar = m.notes.flatMap((n) => noteUnklar(n).filter((p) => !p.done && p.text.trim()).map((p) => p.text.trim())).slice(-10);
-  const datum = k ? `${fmtD(parseIso(k.date))} (in ${tageBis(k.date)} Tagen)` : "(Termin noch nicht eingetragen)";
-  return `Ich bereite mich auf die Klausur in ${name} am ${datum} vor. Bereits erledigte Themen: ${lcListe(erledigt)}. Noch offene Themen: ${lcListe(offen)}. Meine letzten Notizen zu Unklarheiten & klausurrelevanten Punkten: ${lcListe(unklar)}. Bitte erkläre mir basierend auf meinen hochgeladenen Skripten zuerst meine offenen Unklarheiten verständlich und erstelle mir danach einen kompakten Lernplan für heute sowie 5 Prüfungsfragen zu den noch offenen Themen.`;
+  const faellig = wiederholungen(name).slice(0, 8).map((x) => notizTitel(name, m, x.n));
+  const letzte = m.notes
+    .slice()
+    .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || (b.created || 0) - (a.created || 0))
+    .slice(0, 3)
+    .map((n) => `${notizTitel(name, m, n)}: ${kurz(String(n.done || "").split("\n").map((l) => l.trim().replace(/^[•\-]\s*/, "")).filter(Boolean).join(" · ") || "(keine Einträge)", 400)}`);
+  const datum = k ? `${fmtD(parseIso(k.date))} (in ${tageBis(k.date)} Tagen)` : "noch nicht eingetragen";
+  return [
+    `Ich lerne für die Klausur in ${name}. Termin: ${datum}. Stand meiner Notizen: ${fmtD(new Date())}.`,
+    "",
+    "Die Vorlesungsskripte liegen in diesem Notebook als Quellen. Nutze sie als Grundlage und nenne bei Erklärungen die passende Stelle.",
+    "",
+    "Mein aktueller Stand:",
+    `- Abgeschlossen: ${lcListe(erledigt)}`,
+    `- Noch offen: ${lcListe(offen)}`,
+    `- Unklarheiten, die noch nicht geklärt sind: ${lcListe(unklar)}`,
+    `- Zur Wiederholung fällig: ${lcListe(faellig)}`,
+    "- Letzte Notizen:",
+    ...(letzte.length ? letzte.map((l) => `  • ${l}`) : ["  keine"]),
+    "",
+    "Was ich jetzt brauche: [hier in einem Satz eintragen, z. B. „Erkläre Thema X mit Beispiel“, „Prüfe mich zu Kapitel 3“, „Lernplan für 2 Stunden“]",
+    "",
+    "Richte Umfang und Form der Antwort nach meinem Wunsch oben. Wenn mein Wunsch fehlt oder unklar ist, frag mich zuerst kurz nach, statt eine feste Anzahl Aufgaben vorzugeben. Wenn meine Notizen und die Skripte sich widersprechen oder etwas fehlt, sag mir das.",
+  ].join("\n");
 }
 
 async function lernPromptKopieren(name) {
