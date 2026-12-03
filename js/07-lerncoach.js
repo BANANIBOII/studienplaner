@@ -687,23 +687,37 @@ function coachCardHTML(only) {
 
 // ---------- Tagesziel und Verlauf ----------
 // Gezählt wird, was man im Coach und im Protokoll wirklich tut: jede bewertete
-// Auffrischung und jeder abgehakte Eintrag.
+// Auffrischung, jede Gelernt-Antwort am Thema und jeder abgehakte Eintrag.
 const coachPlural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const coachGoal = () => Math.max(1, Math.round(Number(state.settings.coachGoal) || 3));
 
+// Gelernt-Antworten zählen wie eine Auffrischung: sie sind Arbeit am Thema, auch wenn
+// kein Eintrag entsteht. Gezählt wird pro Modul und Tag, damit Tagesziel und Serie stimmen.
+const LERN_LOG_TAGE = 60;
+function lernEinheit(name, n = 1) {
+  const m = state.modules[name];
+  if (!m) return;
+  const heute = iso(new Date());
+  const log = { ...(m.lernLog || {}) };
+  log[heute] = (Number(log[heute]) || 0) + n;
+  const keys = Object.keys(log).sort();
+  while (keys.length > LERN_LOG_TAGE) delete log[keys.shift()];
+  m.lernLog = log;
+}
 // Ein Tag im Rückblick. checkedAt gibt es erst seit dieser Version; ältere Haken
 // zählen an ihrem Notizdatum, damit der Verlauf nicht leer startet.
 function coachDay(name, ds) {
   const mods = name ? [[name, state.modules[name]]] : Object.entries(state.modules);
-  let haken = 0, wdh = 0;
+  let haken = 0, wdh = 0, gelernt = 0;
   for (const [, m] of mods) {
     if (!m) continue;
+    gelernt += Number((m.lernLog || {})[ds]) || 0;
     for (const n of m.notes) {
       if ((n.wiederholt || []).includes(ds)) wdh++;
       if (n.checked && (n.checkedAt || n.date) === ds) haken++;
     }
   }
-  return { haken, wdh, total: haken + wdh };
+  return { haken, wdh, gelernt, total: haken + wdh + gelernt };
 }
 function coachHistory(name, days = COACH_TAGE) {
   const today = new Date();
@@ -730,7 +744,7 @@ function coachBarsHTML(name) {
   const week = hist.slice(-7).reduce((n, x) => n + x.total, 0);
   const streak = coachStreak(hist);
   const max = Math.max(goal, ...hist.map((x) => x.total));
-  const bars = hist.map((x) => `<div class="wl-col" title="${fmtD(x.d)} · ${coachPlural(x.total, "Einheit", "Einheiten")} (${x.haken} abgehakt, ${x.wdh} aufgefrischt)"><div class="wl-track"><i style="height:${Math.round((x.total / max) * 100)}%;background:${x.total >= goal ? "var(--accent)" : "color-mix(in srgb, var(--accent) 45%, transparent)"}"></i></div><b>${WEEKDAYS[(x.d.getDay() + 6) % 7].charAt(0)}</b></div>`).join("");
+  const bars = hist.map((x) => `<div class="wl-col" title="${fmtD(x.d)} · ${coachPlural(x.total, "Einheit", "Einheiten")} (${x.haken} abgehakt, ${x.wdh} aufgefrischt${x.gelernt ? `, ${x.gelernt} gelernt` : ""})"><div class="wl-track"><i style="height:${Math.round((x.total / max) * 100)}%;background:${x.total >= goal ? "var(--accent)" : "color-mix(in srgb, var(--accent) 45%, transparent)"}"></i></div><b>${WEEKDAYS[(x.d.getDay() + 6) % 7].charAt(0)}</b></div>`).join("");
   return `<div class="ch-wrap">
     <div class="ch-head"><b>${today} von ${goal} heute</b><span class="muted">${week} in 7 Tagen${streak ? ` · ${coachPlural(streak, "Tag", "Tage")} Serie` : ""}</span></div>
     <div class="progress ch-goal"><div style="width:${Math.min(100, Math.round((today / goal) * 100))}%"></div></div>
@@ -897,7 +911,7 @@ function lernFormSubmit(f, data) {
       const title = cleanLine(raw).slice(0, 200);
       if (!title || seen.has(title.toLowerCase())) continue;
       seen.add(title.toLowerCase());
-      m.topics.push({ id: uid(), title, done: false, stand: "offen", sicher: "", prio: "mittel" });
+      m.topics.push({ id: uid(), title, stand: "offen", sicher: "", prio: "mittel" });
       neu++;
     }
     closeModal(); commit();
@@ -936,6 +950,7 @@ function setzeGelernt(name, id, v) {
   const m = state.modules[name];
   const t = m && topicOf(m, id);
   if (!themaGelernt(t, v)) return;
+  lernEinheit(name);
   closeModal(); commit();
   showToast(v === "gut" ? "✓ Gut gelernt" : v === "geht" ? "Bleibt auf dem Plan" : "Kommt bald wieder");
 }
@@ -983,6 +998,7 @@ function lernblockSetzen(evId, v) {
   const t = m && topicOf(m, ev.topicId);
   if (!themaGelernt(t, v)) return;
   ev.gelernt = true;
+  lernEinheit(ev.name);
   closeModal(); commit();
   showToast(`✓ ${GELERNT_TXT[v]} · ${t.title}`);
 }
@@ -998,6 +1014,7 @@ function notelernen(el) {
   for (const c of picks) {
     const t = topicOf(m, c.dataset.id);
     if (!themaGelernt(t, v)) continue;
+    lernEinheit(name);
     m.notes.push({ id: uid(), date: heute, done: `Gelernt (${GELERNT_TXT[v]}): ${t.title}`, todo: "", created: Date.now(), topicId: t.id });
   }
   closeModal(); commit();

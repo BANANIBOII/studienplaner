@@ -1556,8 +1556,17 @@ function openModuleEdit(name) {
 
 // Fortschritt: ein Thema ist fertig, wenn alle seine Einträge abgehakt sind
 function topicEntries(m, tid) { return m.notes.filter((x) => x.topicId === tid); }
+// Erledigt heißt: der Stand ist „fertig“. Der alte Haken (t.done) zählt nur als
+// Rückfall für Daten, die noch nicht durch normalize() gelaufen sind.
 function topicComplete(m, t) {
-  return (t.stand || "offen") === "fertig";
+  if (!t) return false;
+  return (t.stand || (t.done ? "fertig" : "offen")) === "fertig";
+}
+// Einzige Stelle, die „erledigt“ am Thema setzt – Haken und Stand bleiben damit gleich.
+function setThemaErledigt(t, fertig) {
+  if (!t) return;
+  t.stand = fertig ? "fertig" : "offen";
+  delete t.done;
 }
 // Tipp-Felder am Thema: Stand, Sicherheit, Priorität. Jeder Tipp schaltet zum nächsten Wert weiter.
 const STAND = ["offen", "dran", "fertig"];

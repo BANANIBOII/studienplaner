@@ -625,8 +625,9 @@ document.addEventListener("click", async (e) => {
     case "topen": ui.topicOpen = id; render(); break;
     case "tback": ui.topicOpen = null; render(); break;
     case "tdoneTopic": {
-      const t = topicOf(state.modules[m], id);
-      if (t) t.done = !t.done;
+      const mod = state.modules[m];
+      const t = mod && topicOf(mod, id);
+      if (t) setThemaErledigt(t, !topicComplete(mod, t));
       commit(); break;
     }
     case "ttitle": await renameTopicFlow(m, id); break;
@@ -1601,7 +1602,7 @@ document.addEventListener("submit", async (e) => {
     }
     case "topic": {
       const mod = state.modules[dec(f.dataset.m)];
-      mod.topics.push({ id: uid(), title: data.title.trim(), done: false });
+      mod.topics.push({ id: uid(), title: data.title.trim(), stand: "offen" });
       f.reset(); commit(); break;
     }
     case "note": {
@@ -1619,7 +1620,7 @@ document.addEventListener("submit", async (e) => {
       } else if (title) {
         const hit = mod.topics.find((t) => t.title.toLowerCase() === title.toLowerCase());
         if (hit) topicId = hit.id;
-        else { topicId = uid(); mod.topics.push({ id: topicId, title, done: false }); }
+        else { topicId = uid(); mod.topics.push({ id: topicId, title, stand: "offen" }); }
       }
       // Unklar-Punkte aus dem Formular: geänderter Text gilt wieder als offen,
       // damit ein neuer Gedanke nicht unter einem alten Haken verschwindet.
@@ -1635,7 +1636,7 @@ document.addEventListener("submit", async (e) => {
       // Angetippte Themen gelten als behandelt
       for (const c of f.querySelectorAll("[data-topicpick]:checked")) {
         const tp = mod.topics.find((x) => x.id === c.dataset.id);
-        if (tp) tp.done = true;
+        if (tp) setThemaErledigt(tp, true);
       }
       const body = data.quick ? ((data.done || "").trim() || "Vorlesung besucht") : (data.done || "").trim();
       if (data.id) {
@@ -1772,7 +1773,7 @@ document.addEventListener("submit", async (e) => {
       let topicId = data.topic && mod.topics.some((t) => t.id === data.topic) ? data.topic : "";
       if (data.topic === "__new") {
         const title = (data.newTopic || "").trim();
-        if (title) { topicId = uid(); mod.topics.push({ id: topicId, title, done: false }); }
+        if (title) { topicId = uid(); mod.topics.push({ id: topicId, title, stand: "offen" }); }
       }
       if (data.id) {
         const n = mod.notes.find((x) => x.id === data.id);

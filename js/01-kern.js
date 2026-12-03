@@ -620,12 +620,16 @@ function normalize(s) {
   for (const m of Object.values(out.modules)) {
     m.topics = m.topics || [];
     m.notes = m.notes || [];
-    // Themen-Stand: bisher aus den Notizen abgeleitet, jetzt am Thema gespeichert (einmalig übernommen)
+    // Themen-Stand: bisher aus den Notizen abgeleitet, jetzt am Thema gespeichert (einmalig übernommen).
+    // Ein Thema hat genau eine Quelle für „erledigt“: t.stand. Ältere Stände hatten zusätzlich
+    // einen eigenen Haken (t.done); er wird einmalig in den Stand übernommen und entfernt.
     m.topics.forEach((t) => {
       if (!t.stand) {
         const es = m.notes.filter((x) => x.topicId === t.id);
         t.stand = es.length && es.every((x) => x.checked) ? "fertig" : es.length ? "dran" : "offen";
       }
+      if (t.done && t.stand !== "fertig") t.stand = "fertig";
+      delete t.done;
     });
     delete m.checklist;
     // Altes getrenntes Feld „noch zu lernen“ wird in den Notiztext übernommen
