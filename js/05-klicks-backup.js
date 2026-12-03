@@ -851,6 +851,7 @@ document.addEventListener("change", async (e) => {
     const line = "• " + t.value.trim();
     const lines = ta.value.split("\n").map((x) => x.trim()).filter(Boolean);
     const at = lines.indexOf(line);
+    const aufklappen = ta.closest("details"); if (aufklappen) aufklappen.open = true;
     if (t.checked && at < 0) lines.push(line);
     if (!t.checked && at >= 0) lines.splice(at, 1);
     ta.value = lines.join("\n");

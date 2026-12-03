@@ -636,6 +636,14 @@ function normalize(s) {
       }
     });
   }
+  // Lernblöcke von vor den Themen-Kennungen: Thema anhand des Textes „Lernblock · Titel“ zuordnen
+  for (const ev of out.events || []) {
+    if (ev.topicId || ev.room !== "Lernblock" || !ev.desc) continue;
+    const m = out.modules && out.modules[ev.name];
+    const titel = String(ev.desc).replace(/^Lernblock · /, "").trim().toLowerCase();
+    const t = m && (m.topics || []).find((x) => String(x.title || "").trim().toLowerCase() === titel);
+    if (t) ev.topicId = t.id;
+  }
   return out;
 }
 // Wissenslücken einer Notiz: neue Notizen haben eine Liste (einzeln abhakbar). Ältere mit

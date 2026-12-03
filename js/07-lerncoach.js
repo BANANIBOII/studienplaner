@@ -190,7 +190,7 @@ function lernPromptText(name) {
     "",
     "Wenn ich am Ende „Lernstand“ schreibe, antworte nur mit diesem Block, ohne weiteren Text. Eine Zeile pro Thema, nur für die Themen, die sich geändert haben. Format:",
     "===LERNSTAND===",
-    "Nummer | offen/dran/fertig | sicher/wackelig/ueben | kurze Notiz (oder -)",
+    "Nummer | Thema | offen/dran/fertig | sicher/wackelig/ueben | kurze Notiz (oder -)",
     "===ENDE===",
   ].join("\n");
 }
@@ -669,6 +669,7 @@ function coachCardHTML(only) {
         ${gap ? `<button class="btn ghost btn-sm" data-act="lueckeplan" data-v="${gap.von}" data-e="${gap.bis}" data-m="${enc(focus ? focus.name : only || "")}">Einplanen</button>` : ""}
       </div>
     </div>
+    ${heuteLernblockHTML(only)}
     <div class="sec-title" style="margin-top:10px">Heute üben</div>
     ${uebenBlockHTML(only)}
     <details class="coach-fold" id="${detailKey}" ${coachOpen[detailKey] ? "open" : ""}>
@@ -801,37 +802,56 @@ function openLernstandModal(name) {
   openModal(`<h3>Lernstand aus der KI</h3>
     <p class="muted" style="margin-top:0">Den Block aus der Antwort einfügen. Vorher siehst du eine Vorschau und entscheidest, was übernommen wird.</p>
     <form data-form="lernstand" data-m="${enc(name)}">
-      <textarea name="stand" rows="8" required style="width:100%" placeholder="1 | dran | wackelig | Formel noch nicht hergeleitet"></textarea>
+      <textarea name="stand" rows="8" required style="width:100%" placeholder="1 | Thema A | dran | wackelig | Formel noch nicht hergeleitet"></textarea>
       <button class="btn wide">Vorschau</button>
     </form>`);
 }
 
-// Zeilen „Nummer | Stand | Sicherheit | Notiz“ lesen. Unbekanntes wird ignoriert, „-“ heißt unverändert.
+// Zeilen „Nummer | Thema | Stand | Sicherheit | Notiz“ lesen. Zählt der Titel, wird er vorrangig genommen,
+// so verrutscht eine verwechselte Nummer nicht. Ältere Zeilen ohne Thema-Spalte gehen auch.
 function lernstandParsen(name, text) {
   const m = state.modules[name];
-  const out = [];
+  const norm = (x) => String(x || "").trim().toLowerCase();
+  const eintraege = [];
+  const fehler = [];
   for (const raw of String(text || "").split("\n")) {
+    if (!raw.includes("|")) continue;
     const teile = raw.split("|").map((x) => x.trim());
-    if (teile.length < 2) continue;
+    if (/^nummer\b/i.test(teile[0])) continue;        // Kopfzeile
+    const neu = teile.length >= 5;
     const nr = Number(teile[0].replace(/^#/, ""));
-    const t = Number.isInteger(nr) ? m.topics[nr - 1] : null;
-    if (!t) continue;
-    const st = (teile[1] || "").toLowerCase();
-    const si = (teile[2] || "").toLowerCase();
-    const notiz = teile.slice(3).join(" | ").trim();
-    out.push({
-      t,
-      stand: LS_STAND[st] || null,
-      sicher: LS_SICHER[si] || null,
-      notiz: notiz === "-" ? "" : notiz,
-    });
+    const titel = neu ? teile[1] : "";
+    const rest = neu ? teile.slice(2) : teile.slice(1);
+    let t = null;
+    let grund = "";
+    if (neu && titel) {
+      t = m.topics.find((x) => norm(x.title) === norm(titel)) || null;
+      if (!t) grund = `Thema „${titel}“ nicht gefunden`;
+    } else if (Number.isInteger(nr)) {
+      t = m.topics[nr - 1] || null;
+      if (!t) grund = `Nummer ${teile[0]} gibt es nicht`;
+    } else grund = "Nummer fehlt";
+    if (!t) { fehler.push({ roh: raw.trim(), grund }); continue; }
+    const st = (rest[0] || "").toLowerCase();
+    const si = (rest[1] || "").toLowerCase();
+    const stand = !st || st === "-" ? null : LS_STAND[st];
+    const sicher = !si || si === "-" ? null : LS_SICHER[si];
+    if (st && st !== "-" && !stand) { fehler.push({ roh: raw.trim(), grund: `Stand „${rest[0]}“ unbekannt` }); continue; }
+    if (si && si !== "-" && !sicher) { fehler.push({ roh: raw.trim(), grund: `Sicherheit „${rest[1]}“ unbekannt` }); continue; }
+    const notiz = rest.slice(2).join(" | ").trim();
+    eintraege.push({ t, stand, sicher, notiz: notiz === "-" ? "" : notiz });
   }
-  return out;
+  return { eintraege, fehler };
 }
 
 function lernstandVorschau(name, text) {
-  const eintraege = lernstandParsen(name, text);
-  if (!eintraege.length) { showToast("Kein Lernstand erkannt. Erwartet: Nummer | Stand | Sicherheit | Notiz"); return; }
+  const { eintraege, fehler } = lernstandParsen(name, text);
+  if (!eintraege.length) {
+    openModal(`<h3>Nichts übernommen</h3>
+      <p class="muted" style="margin-top:0">Keine Zeile war lesbar. Erwartet wird: Nummer | Thema | Stand | Sicherheit | Notiz</p>
+      ${fehler.map((f) => `<div class="muted" style="font-size:13px">„${esc(f.roh)}“ – ${esc(f.grund)}</div>`).join("")}`);
+    return;
+  }
   lernstandPending = { name, eintraege };
   openModal(`<h3>Vorschau</h3>
     <p class="muted" style="margin-top:0">Nur angehakte Zeilen werden übernommen.</p>
@@ -841,7 +861,8 @@ function lernstandVorschau(name, text) {
         <div class="muted" style="font-size:13px">${e.stand ? `Stand: ${STAND_TXT[e.t.stand || "offen"]} → ${STAND_TXT[e.stand]}` : ""}${e.sicher ? `${e.stand ? " · " : ""}Sicherheit: ${SICHER_TXT[e.t.sicher || ""]} → ${SICHER_TXT[e.sicher]}` : ""}</div>
         ${e.notiz ? `<div class="muted" style="font-size:13px">Notiz: ${esc(e.notiz)}</div>` : ""}
       </div></label>`).join("")}
-    <button class="btn wide" data-act="lernstandok" data-m="${enc(name)}">Übernehmen</button>`);
+    ${fehler.length ? `<div class="sec-title" style="margin-top:12px">Nicht erkannt (${fehler.length})</div>${fehler.map((f) => `<div class="muted" style="font-size:13px">„${esc(f.roh)}“ – ${esc(f.grund)}</div>`).join("")}` : ""}
+    <button class="btn wide" data-act="lernstandok" data-m="${enc(name)}" style="margin-top:12px">Übernehmen</button>`);
 }
 
 function uebernehmeLernstand(name) {
@@ -981,4 +1002,17 @@ function notelernen(el) {
   }
   closeModal(); commit();
   showToast(`✓ ${picks.length} ${picks.length === 1 ? "Thema" : "Themen"} · ${GELERNT_TXT[v]}`);
+}
+
+// Heute geplante Lernblöcke im Coach, mit Gelernt-Knopf
+function heuteLernblockHTML(only) {
+  const heute = iso(new Date());
+  const evs = state.events
+    .filter((e) => e.room === "Lernblock" && e.date === heute && (!only || e.name === only))
+    .sort((a, b) => a.start - b.start);
+  if (!evs.length) return "";
+  return `<div class="sec-title" style="margin-top:10px">Heute geplant</div>` + evs.map((e) => `<div class="listrow" style="align-items:center;gap:8px">
+    <div class="grow"><b>${esc(String(e.desc || "").replace(/^Lernblock · /, ""))}</b><div class="muted" style="font-size:12px">${esc(e.name)} · ${fmtMin(e.start)}–${fmtMin(e.end)}${e.gelernt ? " · gelernt ✓" : ""}</div></div>
+    ${e.topicId && !e.gelernt ? `<button class="btn btn-sm" data-act="lbgelernt" data-id="${e.id}">Gelernt</button>` : ""}
+  </div>`).join("");
 }

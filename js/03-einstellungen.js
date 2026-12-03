@@ -1178,8 +1178,10 @@ function openNoteModal(name, date, noteId, presetTopic) {
           <input name="topic" class="topic-input" list="topicList" autocomplete="off" placeholder="Thema" value="${esc(topicTxt)}">
           <datalist id="topicList">${m.topics.map((t) => `<option value="${esc(t.title)}">`).join("")}</datalist>
         </div>
+        <details class="note-split"${text ? " open" : ""}><summary>Stichpunkte schreiben</summary>
         <label class="muted">Behandelt / Themen</label>
         <textarea name="done" id="noteDone" class="autogrow" rows="3" placeholder="Schreib einfach los. Stichpunkte reichen. Oder tippe unten ein Thema an.">${esc(text)}</textarea>
+        </details>
         ${m.topics.length ? `<div class="tchips" aria-label="Themen übernehmen">${m.topics.map((t) => `<label class="tchip${t.done ? " is-done" : ""}"><input type="checkbox" data-topicpick data-id="${t.id}" value="${esc(t.title)}" ${t.done ? "checked disabled" : ""}><span>${esc(t.title)}</span></label>`).join("")}</div>
         <div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0">
           <button type="button" class="btn btn-sm" data-act="notelearn" data-v="gut" data-m="${enc(name)}">Gut gelernt</button>
