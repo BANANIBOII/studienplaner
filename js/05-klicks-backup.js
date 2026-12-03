@@ -520,8 +520,19 @@ document.addEventListener("click", async (e) => {
     }
     case "mopen": ui.modOpen = m; ui.topicOpen = null; render(); break;
     case "ntopic": {
-      const inp = document.querySelector('#modalRoot form[data-form="note"] input[name="topic"]');
-      if (inp) { inp.value = dec(el.dataset.t); inp.dispatchEvent(new Event("input", { bubbles: true })); }
+      const form = document.querySelector('#modalRoot form[data-form="note"]');
+      const inp = form && form.querySelector('input[name="topic"]');
+      if (inp) { inp.value = dec(el.dataset.t); form.querySelectorAll('[data-act="pickt"]').forEach((b) => b.classList.toggle("on", b.dataset.val === inp.value)); }
+      break;
+    }
+    case "pickt": {
+      const form = el.closest("form");
+      const hid = form && form.querySelector('input[name="topic"]');
+      if (!hid) break;
+      hid.value = el.dataset.val;
+      form.querySelectorAll('[data-act="pickt"]').forEach((b) => b.classList.toggle("on", b === el));
+      const nt = form.querySelector("[data-newtopic]");
+      if (nt) { nt.style.display = el.dataset.val === "__new" ? "" : "none"; if (el.dataset.val === "__new") nt.focus(); }
       break;
     }
     case "modgo": ui.tab = "protokolle"; ui.modOpen = state.modules[m] ? m : null; ui.topicOpen = null; render(); window.scrollTo(0, 0); break;

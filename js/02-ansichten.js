@@ -417,9 +417,12 @@ function notePanelHTML(name, date) {
   if (!m) return "";
   const dayNotes = m.notes.filter((x) => x.date === date).sort((a, b) => (a.created || 0) - (b.created || 0));
   const editing = dayNotes.find((x) => x.id === ui.editNote) || null;
-  const topicOpts = `<option value="">— kein Thema —</option>` +
-    m.topics.map((t) => `<option value="${t.id}" ${editing && editing.topicId === t.id ? "selected" : ""}>${esc(t.title)}</option>`).join("") +
-    `<option value="__new">+ Neues Thema …</option>`;
+  const sel = editing && editing.topicId ? editing.topicId : "";
+  const topicChips = `<div class="tchips" aria-label="Thema wählen">
+      <button type="button" class="tchip${sel === "" ? " on" : ""}" data-act="pickt" data-val="">Kein Thema</button>
+      ${m.topics.map((t) => `<button type="button" class="tchip${sel === t.id ? " on" : ""}" data-act="pickt" data-val="${t.id}">${esc(t.title)}</button>`).join("")}
+      <button type="button" class="tchip" data-act="pickt" data-val="__new">+ Neues Thema</button>
+    </div>`;
   return `<div class="card notepanel" style="border-color:${m.color}">
     <div class="row" style="justify-content:space-between;align-items:flex-start">
       <div class="grow"><b style="font-size:15px">${esc(name)}</b><div class="muted">${fmtD(parseIso(date))}</div></div>
@@ -428,7 +431,8 @@ function notePanelHTML(name, date) {
     </div>
     <form data-form="notepanel" data-m="${enc(name)}" data-date="${date}" style="margin-top:10px">
       <input type="hidden" name="id" value="${editing ? editing.id : ""}">
-      <select name="topic">${topicOpts}</select>
+      <input type="hidden" name="topic" value="${sel}">
+      ${topicChips}
       <input name="newTopic" data-newtopic placeholder="Name des neuen Themas" style="display:none;margin-bottom:8px">
       <textarea name="text" rows="3" required placeholder="Was hast du gemacht? Was musst du noch lernen?">${esc(editing ? editing.done : "")}</textarea>
       <div class="row" style="justify-content:flex-end;gap:8px">
@@ -1666,6 +1670,7 @@ function topicCard(name, t) {
     <div class="grow"><b>${esc(t.title)}</b>
       <div class="muted">${es.length} ${es.length === 1 ? "Eintrag" : "Einträge"}</div></div>
     ${complete ? `<span class="pct" style="background:${m.color};color:${textOn(m.color)}">${ICON.check} 100 %</span>` : ""}
+    <button type="button" class="btn ghost btn-sm" data-act="ttitle" data-id="${t.id}" data-m="${enc(name)}" title="Thema umbenennen">${ICON.edit}</button>
     <span class="chev">›</span>
     <div class="tstatus">
       <button type="button" class="btn ghost btn-sm" data-act="tstand" data-id="${t.id}" data-m="${enc(name)}">${STAND_TXT[t.stand || "offen"]}</button>

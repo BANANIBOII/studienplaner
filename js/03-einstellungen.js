@@ -1175,8 +1175,11 @@ function openNoteModal(name, date, noteId, presetTopic) {
         <input type="hidden" name="id" value="${note ? note.id : ""}">
         <div class="note-meta">
           <label class="date-chip">${fmtD(parseIso(dayKey))}<input type="date" name="date" required value="${dayKey}"></label>
-          <input name="topic" class="topic-input" list="topicList" autocomplete="off" placeholder="Thema" value="${esc(topicTxt)}">
-          <datalist id="topicList">${m.topics.map((t) => `<option value="${esc(t.title)}">`).join("")}</datalist>
+          <input type="hidden" name="topic" value="${esc(topicTxt)}">
+          <div class="tchips" aria-label="Thema wählen">
+            <button type="button" class="tchip${!topicTxt ? " on" : ""}" data-act="pickt" data-val="">Kein Thema</button>
+            ${m.topics.map((t) => `<button type="button" class="tchip${topicTxt === t.title ? " on" : ""}" data-act="pickt" data-val="${esc(t.title)}">${esc(t.title)}</button>`).join("")}
+          </div>
         </div>
         <details class="note-split"${text ? " open" : ""}><summary>Stichpunkte schreiben</summary>
         <label class="muted">Behandelt / Themen</label>
