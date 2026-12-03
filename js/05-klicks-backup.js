@@ -1634,10 +1634,6 @@ document.addEventListener("submit", async (e) => {
       }).filter(Boolean);
       const unklar = unklarList.filter((p) => !p.done).map((p) => p.text).join("\n");
       // Angetippte Themen gelten als behandelt
-      for (const c of f.querySelectorAll("[data-topicpick]:checked")) {
-        const tp = mod.topics.find((x) => x.id === c.dataset.id);
-        if (tp) setThemaErledigt(tp, true);
-      }
       const body = data.quick ? ((data.done || "").trim() || "Vorlesung besucht") : (data.done || "").trim();
       if (data.id) {
         const n = mod.notes.find((x) => x.id === data.id);
