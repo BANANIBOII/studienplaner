@@ -1,0 +1,29 @@
+name: tmp-patch
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Änderungen anwenden und prüfen
+        run: |
+          python3 .github/tmp-patch.py
+          for f in js/*.js sw.js; do node --check "$f" || exit 1; done
+          grep -q 'js/01-kern.js?v=73' index.html
+          grep -q 'studienplaner-v95' sw.js
+          ! grep -q '?v=72' index.html
+      - name: Committen und Workflow entfernen
+        run: |
+          git config user.name "studienplaner"
+          git config user.email "studienplaner@users.noreply.github.com"
+          git rm -q .github/tmp-patch.py .github/workflows/tmp-patch.yml
+          git add -A
+          git commit -m "Themen-Haken und Themen-Stand aus einer Quelle, Gelernt-Antworten zählen fürs Tagesziel"
+          git push
