@@ -956,7 +956,7 @@ function setzeGelernt(name, id, v) {
 }
 
 // Heute üben: offene Themen nach Priorität, Sicherheit und Nähe der Klausur
-function uebenListe(only) {
+function uebenListe(only, max = 5) {
   const out = [];
   for (const [name, m] of Object.entries(state.modules)) {
     if (m.archived || (only && name !== only)) continue;
@@ -968,16 +968,36 @@ function uebenListe(only) {
       out.push({ name, m, t, score });
     }
   }
-  return out.sort((a, b) => b.score - a.score).slice(0, 5);
+  return out.sort((a, b) => b.score - a.score).slice(0, max);
+}
+
+// Heute üben, zuerst nach Fach gegliedert, darin die Themen. Das Fach mit dem dringendsten Thema ist offen.
+function uebenNachFach(only) {
+  const alle = uebenListe(only, 1000);
+  const gruppen = new Map();
+  for (const x of alle) {
+    if (!gruppen.has(x.name)) gruppen.set(x.name, { name: x.name, m: x.m, anzahl: 0, eintraege: [], best: x.score });
+    const g = gruppen.get(x.name);
+    g.anzahl++;
+    if (g.eintraege.length < 5) g.eintraege.push(x);
+  }
+  return [...gruppen.values()].sort((a, b) => b.best - a.best);
 }
 
 function uebenBlockHTML(only) {
-  const liste = uebenListe(only);
-  if (!liste.length) return `<div class="muted">Keine offenen Themen. Lege Themen im Modul an oder füge eine Liste ein.</div>`;
-  return liste.map((x) => `<div class="listrow" style="align-items:center;gap:8px">
-    <div class="grow"><b>${esc(x.t.title)}</b><div class="muted" style="font-size:12px">${esc(x.name)} · ${PRIO_TXT[x.t.prio || "mittel"]} · ${SICHER_TXT[x.t.sicher || ""]}</div></div>
-    <button class="btn btn-sm" data-act="tlearn" data-m="${enc(x.name)}" data-id="${x.t.id}">Gelernt</button>
-  </div>`).join("");
+  const gruppen = uebenNachFach(only);
+  if (!gruppen.length) return `<div class="muted">Keine offenen Themen. Lege Themen im Modul an oder füge eine Liste ein.</div>`;
+  return gruppen.map((g, gi) => `<details class="fach-fold"${gi === 0 ? " open" : ""}>
+    <summary style="display:flex;align-items:center;gap:8px;padding:8px 0;cursor:pointer;list-style:none">
+      <span style="width:10px;height:10px;border-radius:50%;background:${g.m.color};flex:none"></span>
+      <b class="grow">${esc(g.name)}</b>
+      <span class="muted" style="font-size:12px">${g.anzahl} offen</span>
+    </summary>
+    ${g.eintraege.map((x) => `<div class="listrow" style="align-items:center;gap:8px">
+      <div class="grow"><b>${esc(x.t.title)}</b><div class="muted" style="font-size:12px">${PRIO_TXT[x.t.prio || "mittel"]} · ${SICHER_TXT[x.t.sicher || ""]}</div></div>
+      <button class="btn btn-sm" data-act="tlearn" data-m="${enc(x.name)}" data-id="${x.t.id}">Gelernt</button>
+    </div>`).join("")}
+  </details>`).join("");
 }
 
 // Lernblock im Kalender: Antwort setzt das Thema und markiert den Termin
