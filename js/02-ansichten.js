@@ -1576,7 +1576,7 @@ function setThemaErledigt(t, fertig) {
 const STAND = ["offen", "dran", "fertig"];
 const STAND_TXT = { offen: "Offen", dran: "Dran", fertig: "Fertig" };
 const SICHER = ["", "sicher", "wackelig", "ueben"];
-const SICHER_TXT = { "": "Sicherheit?", sicher: "Sicher", wackelig: "Wackelig", ueben: "Üben" };
+const SICHER_TXT = { "": "Sicherheit: –", sicher: "Sicher", wackelig: "Wackelig", ueben: "Üben" };
 const PRIO = ["mittel", "hoch", "niedrig"];
 const PRIO_TXT = { mittel: "Mittel", hoch: "Hoch", niedrig: "Niedrig" };
 

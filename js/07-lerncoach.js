@@ -927,11 +927,11 @@ function openLernModal(name, id) {
   const t = m && topicOf(m, id);
   if (!t) return;
   openModal(`<h3>Gelernt: ${esc(t.title)}</h3>
-    <p class="muted" style="margin-top:0">Wie lief es?</p>
+    <p class="muted" style="margin-top:0">Wie sicher bist du?</p>
     <div class="row" style="gap:8px;flex-wrap:wrap">
-      <button class="btn" data-act="tlearnset" data-m="${enc(name)}" data-id="${id}" data-v="gut">Gut</button>
-      <button class="btn ghost" data-act="tlearnset" data-m="${enc(name)}" data-id="${id}" data-v="geht">Geht so</button>
-      <button class="btn ghost" data-act="tlearnset" data-m="${enc(name)}" data-id="${id}" data-v="noch">Noch nicht</button>
+      <button class="btn" data-act="tlearnset" data-m="${enc(name)}" data-id="${id}" data-v="gut">Sicher</button>
+      <button class="btn ghost" data-act="tlearnset" data-m="${enc(name)}" data-id="${id}" data-v="geht">Wackelig</button>
+      <button class="btn ghost" data-act="tlearnset" data-m="${enc(name)}" data-id="${id}" data-v="noch">Üben</button>
     </div>`);
 }
 
@@ -1005,11 +1005,11 @@ function openLernblockModal(evId) {
   const ev = state.events.find((x) => x.id === evId);
   if (!ev || !ev.topicId) return;
   openModal(`<h3>Gelernt: ${esc(ev.desc.replace(/^Lernblock · /, ""))}</h3>
-    <p class="muted" style="margin-top:0">Wie lief der Lernblock?</p>
+    <p class="muted" style="margin-top:0">Wie sicher bist du?</p>
     <div class="row" style="gap:8px;flex-wrap:wrap">
-      <button class="btn" data-act="lbset" data-id="${evId}" data-v="gut">Gut</button>
-      <button class="btn ghost" data-act="lbset" data-id="${evId}" data-v="geht">Geht so</button>
-      <button class="btn ghost" data-act="lbset" data-id="${evId}" data-v="noch">Noch nicht</button>
+      <button class="btn" data-act="lbset" data-id="${evId}" data-v="gut">Sicher</button>
+      <button class="btn ghost" data-act="lbset" data-id="${evId}" data-v="geht">Wackelig</button>
+      <button class="btn ghost" data-act="lbset" data-id="${evId}" data-v="noch">Üben</button>
     </div>`);
 }
 function lernblockSetzen(evId, v) {
