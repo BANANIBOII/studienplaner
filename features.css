@@ -1855,3 +1855,6 @@ body.look-m3 .linkcard { border-width: 0 0 0 3px; border-radius: 24px; }
 /* Themen als Knöpfe antippen (Notizfenster, Schnellnotiz) */
 button.tchip { cursor: pointer; font: inherit; }
 .tchip.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Oben im Coach: „Was mache ich heute?“ */
+.heute-frage { padding: 12px 14px; border-left: 4px solid var(--accent, #2dd4bf); border-radius: 12px; margin-bottom: 12px; background: color-mix(in srgb, var(--accent, #2dd4bf) 8%, transparent); }

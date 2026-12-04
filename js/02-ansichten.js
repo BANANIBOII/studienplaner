@@ -1478,7 +1478,7 @@ function viewModules() {
   h += `<div class="row chip-row" style="gap:6px;margin-bottom:10px">${kindChip("alle", "Alle")}${kinds.map((k) => kindChip(k.id, kindTitle(k.id))).join("")}</div>`;
   h += `<div class="row" style="justify-content:flex-end;margin-bottom:10px;gap:14px;flex-wrap:wrap"><label class="row" style="font-size:14px"><input type="checkbox" data-act="showhidden" ${ui.showHidden ? "checked" : ""}> Ausgeblendete anzeigen</label>${archived.length ? `<label class="row" style="font-size:14px"><input type="checkbox" data-act="showarchive" ${ui.showArchived ? "checked" : ""}> Archiv (${archived.length})</label>` : ""}</div>`;
   h += gradeOverviewHTML();
-  if (allNames.length) h += gradeGoalHTML();
+  if (allNames.length) h += `<details class="fold-notenziel"><summary class="muted" style="padding:8px 0;cursor:pointer">Notenziel (Noten &amp; ECTS)</summary>${gradeGoalHTML()}</details>`;
 
   if (!visible.length && !(ui.showHidden && hidden.length)) {
     return h + `<div class="card muted">Noch keine Protokolle. Ein Protokoll entsteht, sobald du dazu eine Notiz oder ein Thema anlegst.</div>`;

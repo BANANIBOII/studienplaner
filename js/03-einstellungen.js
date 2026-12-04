@@ -994,7 +994,7 @@ function openLayoutModal(scope, id) {
 
 // Reihenfolge am Handy: Liste mit Pfeilen statt 12-Spalten-Raster
 let layOrderDraft = null;
-const LAY_NAMES = { now: "Jetzt", plan: "Stundenplan", todo: "To-Dos", count: "Countdown", next: "Nächste Frist", ready: "Prüfungsreife & Wochenlast", coach: "Lerncoach", more: "Mehr · Mensa, Woche, Links" };
+const LAY_NAMES = { now: "Jetzt", plan: "Stundenplan", todo: "To-Dos", count: "Countdown", next: "Nächste Frist", ready: "Klausur-Bereitschaft & Wochenlast", coach: "Lerncoach", more: "Mehr · Mensa, Woche, Links" };
 function layCardName(id) {
   if (LAY_NAMES[id]) return LAY_NAMES[id];
   if (id.startsWith("card-")) {

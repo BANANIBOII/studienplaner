@@ -495,13 +495,13 @@ function cockpitHTML() {
         <div class="progress" style="height:7px;margin:7px 0 5px"><div style="width:${r.score}%;background:${r.color}"></div></div>
         <div class="muted ready-next">${r.score} % · ${esc(r.next)}</div>
       </div>`).join("") + (ready.length > 4 ? `<div class="muted" style="font-size:12px;margin-top:4px">… und ${ready.length - 4} weitere</div>` : "")
-    : `<div class="muted">Noch keine Klausur mit Termin. Lege eine Klausur als To-Do an, dann erscheint hier die Prüfungsreife.</div>`;
+    : `<div class="muted">Noch keine Klausur mit Termin. Lege eine Klausur als To-Do an, dann erscheint hier die Klausur-Bereitschaft.</div>`;
   const warn = load.filter((d) => d.warn);
   const bars = load.map((d) => `<div class="wl-col small" title="${WEEKDAYS_LONG[(d.d.getDay() + 6) % 7]} · ${d.h.toFixed(1).replace(".", ",")} h · ${d.due} offene Aufgaben"><div class="wl-track"><i style="height:${Math.min(100, Math.round((d.h / 8) * 100))}%;background:${d.warn ? "var(--now)" : "var(--accent)"}"></i></div><b>${WEEKDAYS[(d.d.getDay() + 6) % 7]}</b></div>`).join("");
   const focus = ready[0];
   return `<div class="card cockpit">
     <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px">
-      <h3 style="margin:0">Prüfungsreife</h3>
+      <h3 style="margin:0">Klausur-Bereitschaft</h3>
       <div><b style="font-size:20px">${ready.length ? avg + " %" : "–"}</b><span class="muted"> Ø bereit</span></div>
     </div>
     <p class="muted" style="margin:6px 0 10px">Aus Themen, Notizen, Wissenslücken und Auffrischungen. Die nächste Prüfung steht oben.</p>
@@ -647,9 +647,10 @@ function coachCardHTML(only) {
     : `<div class="muted">Keine offenen Wissenslücken. Trag im Notizfenster unter „Unklar“ ein, was du vertiefen willst.</div>`;
 
   return `<div class="card ${only ? "coach-module" : "lerncoach"}">
+    ${heuteFrage(only)}
     <div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap">
       <h3 style="margin:0">Lerncoach</h3>
-      ${only && ready ? `<span class="ready-pill" style="color:${ready.color};border-color:${ready.color}">${ready.status}</span>` : readyList.length ? `<span class="muted">Ø ${avg} % Prüfungsreife</span>` : ""}
+      ${only && ready ? `<span class="ready-pill" style="color:${ready.color};border-color:${ready.color}">${ready.status}</span>` : readyList.length ? `<span class="muted">Ø ${avg} % Klausur-Bereitschaft</span>` : ""}
     </div>
     ${coachBarsHTML(only)}
     <div class="ch-today">
@@ -660,7 +661,7 @@ function coachCardHTML(only) {
       </div>
       <div class="ch-row">
         <div class="grow"><b>${focus ? esc(focus.name) : "Kein Klausurtermin"}</b>
-          <div class="muted">${focus ? `Klausur in ${coachPlural(focus.tage, "Tag", "Tagen")} · ${focus.offen} offene ${focus.offen === 1 ? "Thema" : "Themen"} · ${focus.proTag} pro Tag` : only ? "Lege eine Klausur als To-Do an (Art „Klausur“, Modul wählen)." : "Lege eine Klausur an (To-Do, Art „Klausur“, mit Modul)."}</div></div>
+          <div class="muted">${focus ? `Klausur in ${coachPlural(focus.tage, "Tag", "Tagen")} · ${focus.offen} offene ${focus.offen === 1 ? "Thema" : "Themen"} · ${focus.proTag} ${focus.proTag === 1 ? "Lernblock" : "Lernblöcke"} pro Tag` : only ? "Lege eine Klausur als To-Do an (Art „Klausur“, Modul wählen)." : "Lege eine Klausur an (To-Do, Art „Klausur“, mit Modul)."}</div></div>
         ${focus ? `<button class="btn ghost btn-sm" data-act="lernplan" data-m="${enc(focus.name)}">Lernplan</button>` : ""}
       </div>
       <div class="ch-row">
@@ -673,7 +674,7 @@ function coachCardHTML(only) {
     <div class="sec-title" style="margin-top:10px">Heute üben</div>
     ${uebenBlockHTML(only)}
     <details class="coach-fold" id="${detailKey}" ${coachOpen[detailKey] ? "open" : ""}>
-      <summary>Fokus, Lernzeit &amp; Wissenslücken${unklar.length ? ` <span class="fold-n">${unklar.length}</span>` : ""}</summary>
+      <summary>Details${unklar.length ? ` <span class="fold-n">${unklar.length}</span>` : ""}</summary>
       ${fokusSection}
       <div class="sec-title" style="margin-top:14px">Freie Lernzeit heute</div>
       ${lueckenBlock}
@@ -1052,4 +1053,19 @@ function heuteLernblockHTML(only) {
     <div class="grow"><b>${esc(String(e.desc || "").replace(/^Lernblock · /, ""))}</b><div class="muted" style="font-size:12px">${esc(e.name)} · ${fmtMin(e.start)}–${fmtMin(e.end)}${e.gelernt ? " · gelernt ✓" : ""}</div></div>
     ${e.topicId && !e.gelernt ? `<button class="btn btn-sm" data-act="lbgelernt" data-id="${e.id}">Gelernt</button>` : ""}
   </div>`).join("");
+}
+
+// Oben im Coach: die eine Frage „Was mache ich heute?“
+function heuteFrage(only) {
+  const heute = iso(new Date());
+  const block = state.events
+    .filter((e) => e.room === "Lernblock" && e.date === heute && !e.gelernt && (!only || e.name === only))
+    .sort((a, b) => a.start - b.start)[0];
+  const kopf = `<div class="muted" style="font-size:12px">Was mache ich heute?</div>`;
+  if (block) {
+    return `<div class="heute-frage">${kopf}<b>${esc(String(block.desc || "").replace(/^Lernblock · /, ""))}</b> <span class="muted">· ${esc(block.name)} · ${fmtMin(block.start)}</span></div>`;
+  }
+  const top = uebenListe(only, 1)[0];
+  if (top) return `<div class="heute-frage">${kopf}<b>${esc(top.t.title)}</b> <span class="muted">· ${esc(top.name)}</span></div>`;
+  return `<div class="heute-frage">${kopf}<span class="muted">Heute nichts Dringendes.</span></div>`;
 }
