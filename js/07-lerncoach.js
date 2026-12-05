@@ -950,6 +950,7 @@ const GELERNT_TXT = { gut: "gut gelernt", geht: "geht so", noch: "noch nicht" };
 function setzeGelernt(name, id, v) {
   const m = state.modules[name];
   const t = m && topicOf(m, id);
+  if (!t) { showToast("Das Thema gibt es nicht mehr"); closeModal(); return; }
   if (!themaGelernt(t, v)) return;
   lernEinheit(name);
   closeModal(); commit();
