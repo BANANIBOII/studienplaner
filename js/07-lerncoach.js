@@ -1017,6 +1017,7 @@ function lernblockSetzen(evId, v) {
   const ev = state.events.find((x) => x.id === evId);
   const m = ev && state.modules[ev.name];
   const t = m && topicOf(m, ev.topicId);
+  if (!t) { showToast("Das Thema zu diesem Termin gibt es nicht mehr"); closeModal(); return; }
   if (!themaGelernt(t, v)) return;
   ev.gelernt = true;
   lernEinheit(ev.name);
