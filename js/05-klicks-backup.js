@@ -290,6 +290,8 @@ document.addEventListener("click", async (e) => {
     case "lbset": lernblockSetzen(id, el.dataset.v); break;
     case "notelearn": notelernen(el); break;
     case "tlearnset": setzeGelernt(dec(el.dataset.m), id, el.dataset.v); break;
+    case "tspaeter": setzeSpaeter(dec(el.dataset.m), id); break;
+    case "lbspaeter": lernblockSpaeter(id); break;
     case "weekplan": openWeekPlan(); break;
     case "weekplanapply": applyWeekPlan(); break;
     case "wdhmark": wdhMarkieren(dec(el.dataset.m), el.dataset.id); break;

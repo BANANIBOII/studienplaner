@@ -373,7 +373,6 @@ function pruefungsreife() {
     if (!total) next = "Themen im Protokoll anlegen";
     else if (topicPct < 0.7) next = `${offen} ${offen === 1 ? "Thema" : "Themen"} durchgehen`;
     else if (gaps) next = `${gaps} ${gaps === 1 ? "Wissenslücke" : "Wissenslücken"} klären`;
-    else if (due) next = `${due} ${due === 1 ? "Notiz" : "Notizen"} auffrischen`;
     else next = "Probeklausur schreiben";
     out.push({ name, m, k, total, done, offen, gaps, due, tage, score, status, color, next });
   }
@@ -604,7 +603,6 @@ function coachCardHTML(only) {
   const scores = only ? lernScores().filter((s) => s.name === only) : lernScores();
   const focus = scores[0] || null;
   const luecken = freieLuecken();
-  const wdh = wiederholungen(only);
   const unklar = unklarListe(only);
   const fokusName = focus ? focus.name : "";
   const readyList = pruefungsreife().filter((r) => !only || r.name === only);
@@ -626,18 +624,6 @@ function coachCardHTML(only) {
     ? luecken.map((l) => `<div class="listrow" style="align-items:center;gap:8px"><div class="grow">Freie Lernzeit von ${fmtMin(l.von)} bis ${fmtMin(l.bis)}${fokusName ? ` – ideal für ${esc(fokusName)}` : ""}</div><button class="btn ghost btn-sm" data-act="lueckeplan" data-v="${l.von}" data-e="${l.bis}" data-m="${enc(fokusName || only || "")}">Einplanen</button></div>`).join("")
     : `<div class="muted">Heute keine Lücke von 45 Minuten mehr.</div>`;
 
-  const wdhBlock = wdh.length
-    ? wdh.slice(0, 8).map((x) => `<div class="listrow" style="flex-direction:column;align-items:flex-start;gap:6px">
-        <div><b>Zeit zur Auffrischung: ${esc(notizTitel(x.name, x.m, x.n))}</b> <span class="muted">${x.ueber ? `überfällig seit ${x.ueber} ${x.ueber === 1 ? "Tag" : "Tagen"}` : "heute fällig"}</span></div>
-        <div class="muted" style="font-size:13px">${esc((x.n.done || x.n.unklar || "").slice(0, 120))}</div>
-        <div class="muted" style="font-size:12px">Intervall ${x.stufe} ${x.stufe === 1 ? "Tag" : "Tagen"} · auf „Gewusst“ wächst es, auf „Nochmal“ beginnt es morgen neu.</div>
-        <div class="row" style="gap:6px;flex-wrap:wrap">
-          <button class="btn btn-sm" data-act="wdhgood" data-m="${enc(x.name)}" data-id="${x.n.id}">Gewusst</button>
-          <button class="btn ghost btn-sm" data-act="wdhagain" data-m="${enc(x.name)}" data-id="${x.n.id}">Nochmal</button>
-        </div>
-      </div>`).join("") + (wdh.length > 8 ? `<div class="muted">… und ${wdh.length - 8} weitere</div>` : "")
-    : `<div class="muted">Heute steht nichts zur Auffrischung an.</div>`;
-
   const unklarBlock = unklar.length
     ? unklar.map((x) => `<div class="listrow" style="align-items:center;gap:8px">
         <div class="grow"><b>${esc(x.p.text.trim())}</b><div class="muted" style="font-size:12px">${esc(notizTitel(x.name, x.m, x.n))}</div></div>
@@ -654,11 +640,6 @@ function coachCardHTML(only) {
     </div>
     ${coachBarsHTML(only)}
     <div class="ch-today">
-      <div class="ch-row">
-        <div class="grow"><b>${wdh.length ? `${coachPlural(wdh.length, "Notiz", "Notizen")} zur Auffrischung` : "Nichts aufzufrischen"}</b>
-          <div class="muted">${wdh.length ? "Kurze Runde: Notiz ansehen, dann Gewusst oder Nochmal." : "Alles aktuell – die nächste Runde kommt von selbst."}</div></div>
-        ${wdh.length ? `<button class="btn btn-sm" data-act="reviewstart"${only ? ` data-m="${enc(only)}"` : ""}>Auffrischen</button>` : ""}
-      </div>
       <div class="ch-row">
         <div class="grow"><b>${focus ? esc(focus.name) : "Kein Klausurtermin"}</b>
           <div class="muted">${focus ? `Klausur in ${coachPlural(focus.tage, "Tag", "Tagen")} · ${focus.offen} offene ${focus.offen === 1 ? "Thema" : "Themen"} · ${focus.proTag} ${focus.proTag === 1 ? "Lernblock" : "Lernblöcke"} pro Tag` : only ? "Lege eine Klausur als To-Do an (Art „Klausur“, Modul wählen)." : "Lege eine Klausur an (To-Do, Art „Klausur“, mit Modul)."}</div></div>
@@ -678,8 +659,6 @@ function coachCardHTML(only) {
       ${fokusSection}
       <div class="sec-title" style="margin-top:14px">Freie Lernzeit heute</div>
       ${lueckenBlock}
-      <div class="sec-title" style="margin-top:14px">Zur Auffrischung${wdh.length ? ` <span class="fold-n">${wdh.length}</span>` : ""}</div>
-      ${wdhBlock}
       <div class="sec-title" style="margin-top:14px">Offene Wissenslücken</div>
       ${unklarBlock}
     </details>
@@ -764,12 +743,10 @@ function coachBadgeHTML(name) {
 function lerncoachHTML() {
   if (!Object.keys(state.modules).length) return "";
   const focus = lernScores()[0] || null;
-  const wdh = wiederholungen().length;
   const unklar = unklarListe().length;
   const goal = coachGoal();
   const today = coachDay("", iso(new Date())).total;
   const an = [];
-  if (wdh) an.push(coachPlural(wdh, "Notiz", "Notizen") + " zur Auffrischung");
   if (unklar) an.push(coachPlural(unklar, "offene Wissenslücke", "offene Wissenslücken"));
   if (focus) an.push(`nächste Klausur ${esc(focus.name)} in ${coachPlural(focus.tage, "Tag", "Tagen")}`);
   return `<div class="card lerncoach">
@@ -933,6 +910,7 @@ function openLernModal(name, id) {
       <button class="btn" data-act="tlearnset" data-m="${enc(name)}" data-id="${id}" data-v="gut">Sicher</button>
       <button class="btn ghost" data-act="tlearnset" data-m="${enc(name)}" data-id="${id}" data-v="geht">Wackelig</button>
       <button class="btn ghost" data-act="tlearnset" data-m="${enc(name)}" data-id="${id}" data-v="noch">Üben</button>
+      <button class="btn ghost" data-act="tspaeter" data-m="${enc(name)}" data-id="${id}">Heute nicht</button>
     </div>`);
 }
 
@@ -941,11 +919,28 @@ function themaGelernt(t, v) {
   const sicher = { gut: "sicher", geht: "wackelig", noch: "ueben" }[v];
   if (!t || !sicher) return null;
   t.sicher = sicher;
+  delete t.nichtHeute; t.aufschub = 0;
   if ((t.stand || "offen") === "offen") t.stand = "dran";
   t.zuletzt = iso(new Date());
   return sicher;
 }
 const GELERNT_TXT = { gut: "gut gelernt", geht: "geht so", noch: "noch nicht" };
+const SPAETER_TXT = "Kommt in den nächsten Tagen öfter, bis du es gemacht hast";
+
+// „Heute nicht“: heute ausblenden, danach mit jedem Aufschub höher einordnen
+function themaSpaeter(t) {
+  if (!t) return;
+  t.nichtHeute = iso(new Date());
+  t.aufschub = (t.aufschub || 0) + 1;
+}
+function setzeSpaeter(name, id) {
+  const m = state.modules[name];
+  const t = m && topicOf(m, id);
+  if (!t) { showToast("Das Thema gibt es nicht mehr"); closeModal(); return; }
+  themaSpaeter(t);
+  closeModal(); commit();
+  showToast(SPAETER_TXT);
+}
 
 function setzeGelernt(name, id, v) {
   const m = state.modules[name];
@@ -960,13 +955,16 @@ function setzeGelernt(name, id, v) {
 // Heute üben: offene Themen nach Priorität, Sicherheit und Nähe der Klausur
 function uebenListe(only, max = 5) {
   const out = [];
+  const heute = iso(new Date());
   for (const [name, m] of Object.entries(state.modules)) {
     if (m.archived || (only && name !== only)) continue;
     const k = klausurOf(name);
     const eile = k ? 1 + 14 / Math.max(1, tageBis(k.date)) : 1;
     for (const t of m.topics) {
       if ((t.stand || "offen") === "fertig") continue;
-      const score = (PRIO_W[t.prio || "mittel"] || 2) * (SICHER_W[t.sicher || ""] ?? 2) * eile;
+      if (t.nichtHeute === heute) continue;
+      const aufschub = 1 + 0.6 * Math.min(5, t.aufschub || 0);
+      const score = (PRIO_W[t.prio || "mittel"] || 2) * (SICHER_W[t.sicher || ""] ?? 2) * eile * aufschub;
       out.push({ name, m, t, score });
     }
   }
@@ -995,10 +993,16 @@ function uebenBlockHTML(only) {
       <b class="grow">${esc(g.name)}</b>
       <span class="muted" style="font-size:12px">${g.anzahl} offen</span>
     </summary>
-    ${g.eintraege.map((x) => `<div class="listrow" style="align-items:center;gap:8px">
-      <div class="grow"><b>${esc(x.t.title)}</b><div class="muted" style="font-size:12px">${PRIO_TXT[x.t.prio || "mittel"]} · ${SICHER_TXT[x.t.sicher || ""]}</div></div>
-      <button class="btn btn-sm" data-act="tlearn" data-m="${enc(x.name)}" data-id="${x.t.id}">Gelernt</button>
-    </div>`).join("")}
+    ${g.eintraege.map((x) => {
+      const cur = x.t.sicher || "";
+      const btn = (v, label, sich) => `<button class="btn btn-sm${cur === sich ? "" : " ghost"}" data-act="tlearnset" data-m="${enc(x.name)}" data-id="${x.t.id}" data-v="${v}">${label}</button>`;
+      return `<div class="listrow" style="flex-direction:column;align-items:flex-start;gap:8px">
+      <div><b>${esc(x.t.title)}</b> <span class="muted" style="font-size:12px">${PRIO_TXT[x.t.prio || "mittel"]} · ${SICHER_TXT[cur]}${x.t.aufschub ? ` · ${x.t.aufschub}× verschoben` : ""}</span></div>
+      <div class="row" style="gap:6px;flex-wrap:wrap">
+        ${btn("gut", "Sicher", "sicher")}${btn("geht", "Wackelig", "wackelig")}${btn("noch", "Üben", "ueben")}
+        <button class="btn btn-sm ghost" data-act="tspaeter" data-m="${enc(x.name)}" data-id="${x.t.id}">Heute nicht</button>
+      </div>
+    </div>`;}).join("")}
   </details>`).join("");
 }
 
@@ -1012,7 +1016,18 @@ function openLernblockModal(evId) {
       <button class="btn" data-act="lbset" data-id="${evId}" data-v="gut">Sicher</button>
       <button class="btn ghost" data-act="lbset" data-id="${evId}" data-v="geht">Wackelig</button>
       <button class="btn ghost" data-act="lbset" data-id="${evId}" data-v="noch">Üben</button>
+      <button class="btn ghost" data-act="lbspaeter" data-id="${evId}">Heute nicht</button>
     </div>`);
+}
+function lernblockSpaeter(evId) {
+  const ev = state.events.find((x) => x.id === evId);
+  if (!ev) { closeModal(); return; }
+  const m = state.modules[ev.name];
+  const t = m && topicOf(m, ev.topicId);
+  themaSpaeter(t);
+  ev.spaeter = iso(new Date());
+  closeModal(); commit();
+  showToast(SPAETER_TXT);
 }
 function lernblockSetzen(evId, v) {
   const ev = state.events.find((x) => x.id === evId);
@@ -1048,7 +1063,7 @@ function notelernen(el) {
 function heuteLernblockHTML(only) {
   const heute = iso(new Date());
   const evs = state.events
-    .filter((e) => e.room === "Lernblock" && e.date === heute && (!only || e.name === only))
+    .filter((e) => e.room === "Lernblock" && e.date === heute && e.spaeter !== heute && (!only || e.name === only))
     .sort((a, b) => a.start - b.start);
   if (!evs.length) return "";
   return `<div class="sec-title" style="margin-top:10px">Heute geplant</div>` + evs.map((e) => `<div class="listrow" style="align-items:center;gap:8px">
@@ -1061,7 +1076,7 @@ function heuteLernblockHTML(only) {
 function heuteFrage(only) {
   const heute = iso(new Date());
   const block = state.events
-    .filter((e) => e.room === "Lernblock" && e.date === heute && !e.gelernt && (!only || e.name === only))
+    .filter((e) => e.room === "Lernblock" && e.date === heute && !e.gelernt && e.spaeter !== heute && (!only || e.name === only))
     .sort((a, b) => a.start - b.start)[0];
   const kopf = `<div class="muted" style="font-size:12px">Was mache ich heute?</div>`;
   if (block) {
