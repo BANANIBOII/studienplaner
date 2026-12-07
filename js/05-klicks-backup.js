@@ -1626,6 +1626,8 @@ document.addEventListener("submit", async (e) => {
       f.reset(); commit(); break;
     }
     case "note": {
+      // Mindestens Text oder Thema: sonst entsteht nur ein leerer Eintrag
+      if (!(data.done || "").trim() && !(data.topic || "").trim()) { showToast("Schreib etwas oder wähle ein Thema, bevor du speicherst"); break; }
       const mod = ensureModule(data.module);
       const title = (data.topic || "").trim();
       let topicId = "";
