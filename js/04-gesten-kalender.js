@@ -138,8 +138,8 @@ function safeRender() {
   touchDown = e.touches.length;
   if (n !== "touchstart") lastTouchEnd = Date.now();
 }, { passive: true, capture: true }));
-// Eine Seite wischt so weit: in der Tagesansicht ist ein Tag 70 % der Breite (Nachbarn sind angeschnitten)
-function swipePitch(tr) { return tr.offsetWidth * (tr.closest(".dayview") ? 0.7 : 1); }
+// Eine Seite wischt so weit, wie die Breite reicht (der Tag läuft von links nach rechts durch)
+function swipePitch(tr) { return tr.offsetWidth; }
 function swipeRestPx() {
   if (!swipePage) return 0;
   const tr = document.querySelector(".plan-screen .plan-track");

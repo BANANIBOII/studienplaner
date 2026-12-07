@@ -750,12 +750,6 @@ button, .btn { min-height: 40px; }
 .plan-group > .plan-cols { flex: 0 0 calc(100% / 7); min-width: 0; position: relative; display: flex; align-items: flex-start; }
 .plan-cols > .daycol { flex: 1 1 0; min-width: 0; }
 .plan-group > .allday-strip.plan-strip { flex: 0 0 calc(100% / 7); min-width: 0; height: 52px; margin: 0; display: grid; gap: 0; overflow-y: auto; align-content: start; }
-/* Tagesansicht: der Tag steht mittig auf 70 % der Breite, die Nachbartage sieht man links und rechts gedämpft */
-.plan-screen.dayview .plan-group { left: -195%; width: 490%; }
-.plan-screen.dayview .plan-track::after, .plan-screen.dayview .plan-dwrap::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 5;
-  background: linear-gradient(to right, rgba(0,0,0,.4) 0%, rgba(0,0,0,.4) 6%, transparent 15%, transparent 85%, rgba(0,0,0,.4) 94%, rgba(0,0,0,.4) 100%);
-}
 /* Linien der Modulgrenzen laufen über die Achse bis zum linken Rand */
 .bline { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid currentColor; opacity: .55; pointer-events: none; z-index: 0; }
 /* Beim Wischen blenden die Wochentage und der Aufgaben-Streifen an den Rändern aus, statt abgeschnittene Kärtchen zu zeigen */
