@@ -152,14 +152,14 @@ function applyPendingSwipe() {
   swipePage = 0;
   clearTimeout(swipeFlushTimer);
 }
-function scheduleSwipeFlush() {
+function scheduleSwipeFlush(delay = 380) {
   clearTimeout(swipeFlushTimer);
   swipeFlushTimer = setTimeout(function flush() {
     if (!swipePage) return;
     // Nie unter einem Finger neu aufbauen
     if (scrollBusy() || swipe || pinch) { swipeFlushTimer = setTimeout(flush, 200); return; }
     render();
-  }, 380);
+  }, delay);
 }
 // Wie weit man wischen muss, um die Woche/den Tag zu wechseln (Anteil der Breite). Kurzer, schneller Wisch zählt schon ab SWIPE_FLICK.
 const SWIPE_FRAC = 0.14, SWIPE_FLICK = 0.05;
@@ -236,7 +236,8 @@ document.addEventListener("touchend", () => {
   sw.groups.forEach((g) => { g.style.transition = ease; g.style.transform = `translateX(${-swipePage * W}px)`; });
   document.body.classList.remove("swiping");
   const id = ++swipeAnim;
-  if (swipePage) scheduleSwipeFlush();
+  // Am Rand der vorgeladenen Seiten früher neu aufbauen, sonst bleibt beim schnellen Wischen die Grenze stehen
+  if (swipePage) scheduleSwipeFlush(Math.abs(swipePage) >= PRELOAD - 1 ? 340 : 380);
   else setTimeout(() => { if (id === swipeAnim) resetSwipeTrack(document.getElementById("app")); }, 340);
 }, { passive: true });
 document.addEventListener("touchcancel", () => abortSwipe(), { passive: true });

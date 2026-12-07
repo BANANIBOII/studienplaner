@@ -126,7 +126,7 @@
 .axis-h.half { font-size: 9px; opacity: .6; }
 /* Grenzen der Module: waagerechte Linie je Tag, fest in der Zeitachse beschriftet */
 .bline { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid currentColor; opacity: .55; pointer-events: none; z-index: 0; }
-.axis-b { position: absolute; left: 0; font-size: 10px; line-height: 12px; font-weight: 700; white-space: nowrap; padding-left: 3px; border-left: 2px solid currentColor; pointer-events: none; }
+.axis-b { position: absolute; left: 0; font-size: 10px; line-height: 12px; font-weight: 700; white-space: nowrap; pointer-events: none; }
 
 /* Dashboard-Stundenplan: Kopf mit Datum */
 .excerpt .dayhead small { display: block; font-weight: 500; font-size: 11px; opacity: .85; }
@@ -750,11 +750,14 @@ button, .btn { min-height: 40px; }
 .plan-group > .allday-strip.plan-strip { flex: 0 0 calc(100% / 7); min-width: 0; height: 52px; margin: 0; display: grid; gap: 0; overflow-y: auto; align-content: start; }
 /* Tagesansicht: der Tag steht mittig auf 70 % der Breite, die Nachbartage sieht man links und rechts gedämpft */
 .plan-screen.dayview .plan-group { left: -195%; width: 490%; }
-.plan-screen.dayview .plan-group > .plan-cols:not(:nth-child(4)) { opacity: .45; }
+.plan-screen.dayview .plan-group > .plan-cols:not(:nth-child(4))::after { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, .35); pointer-events: none; z-index: 5; }
 .plan-screen.dayview .plan-dwrap > .plan-group { left: -195%; width: 490%; }
-.plan-screen.dayview .plan-group > .plan-dheads:not(:nth-child(4)) { opacity: .45; }
+.plan-screen.dayview .plan-group > .plan-dheads { position: relative; }
+.plan-screen.dayview .plan-group > .plan-dheads:not(:nth-child(4))::after { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, .35); pointer-events: none; z-index: 5; }
 /* Linien der Modulgrenzen laufen über die Achse bis zum linken Rand */
-.bline-ax { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid currentColor; opacity: .55; pointer-events: none; z-index: 0; }
+.bline-layer { position: absolute; left: 0; right: 0; top: 0; height: 0; pointer-events: none; z-index: 0; }
+.bline { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid currentColor; opacity: .55; }
+.plan-screen > .week { position: relative; }
 /* Tagesansicht: Kopf mit Wochentag und Aufgaben ohne Uhrzeit, fest über dem Raster */
 .plan-daytop { padding-left: var(--axis-w); display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
 
