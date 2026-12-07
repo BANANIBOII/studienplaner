@@ -124,7 +124,6 @@
 
 /* Zeitachse: halbe Stunden kleiner und blasser */
 .axis-h.half { font-size: 9px; opacity: .6; }
-/* Grenzen der Module: waagerechte Linie je Tag, fest in der Zeitachse beschriftet */
 .bline { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid currentColor; opacity: .55; pointer-events: none; z-index: 0; }
 .axis-b { position: absolute; left: 0; z-index: 2; font-size: 10px; line-height: 12px; font-weight: 700; white-space: nowrap; pointer-events: none; background: var(--bg); border-radius: 2px; padding-left: 6px; }
 /* Farbstreifen links von der Zeit, die Zeit selbst bleibt neutral und sitzt auf Höhe der Linie */
@@ -758,8 +757,12 @@ button, .btn { min-height: 40px; }
   background: linear-gradient(to right, rgba(0,0,0,.4) 0%, rgba(0,0,0,.4) 6%, transparent 15%, transparent 85%, rgba(0,0,0,.4) 94%, rgba(0,0,0,.4) 100%);
 }
 /* Linien der Modulgrenzen laufen über die Achse bis zum linken Rand */
-.bline-layer { position: absolute; left: 0; right: 0; top: 0; height: 0; pointer-events: none; z-index: 0; }
-.bline { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid currentColor; opacity: .55; }
+.bline { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid currentColor; opacity: .55; pointer-events: none; z-index: 0; }
+/* Neue Modulgrenzen blenden von der Linie aus ein statt aufzutauchen */
+@keyframes bNew { from { opacity: 0; transform: scaleX(.35); } to { opacity: .55; transform: none; } }
+@keyframes aNew { from { opacity: 0; transform: translateX(-4px); } to { opacity: 1; transform: none; } }
+.bline.bnew { animation: bNew .4s cubic-bezier(.2,.8,.2,1) both; transform-origin: left center; }
+.axis-b.bnew { animation: aNew .4s cubic-bezier(.2,.8,.2,1) both; }
 .plan-screen > .week { position: relative; }
 /* Tagesansicht: Kopf mit Wochentag und Aufgaben ohne Uhrzeit, fest über dem Raster */
 .plan-daytop { padding-left: var(--axis-w); display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }

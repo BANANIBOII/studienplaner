@@ -539,17 +539,25 @@ function axisBoundaryMins(dates) {
   }
   return out;
 }
-// Waagerechte Linien über die ganze Breite (Achse und alle Tage), für die Tage der Ansicht
-function boundLayerHTML(dates) {
-  if (!state.settings.planBounds || ui.tab !== "stundenplan") return "";
-  const lines = [...axisBoundaryMins(dates)].map(([m, c]) => `<div class="bline" style="top:${mpx(m - START_MIN)};color:${c}"></div>`).join("");
-  return `<div class="bline-layer">${lines}</div>`;
+// Grenzen der Ansicht: eine Menge für alle sichtbaren Tage, damit die Linien in jeder Spalte gleich liegen
+// und die ganze Breite füllen. Neue Zeiten blenden ein, bleibende Zeiten bleiben stehen.
+let planBoundsNow = new Map(), planBoundsKeys = new Set(), planBoundsFresh = new Set();
+function setViewBounds(dates) {
+  const next = state.settings.planBounds && ui.tab === "stundenplan" ? axisBoundaryMins(dates) : new Map();
+  planBoundsFresh = new Set([...next.keys()].filter((m) => !planBoundsKeys.has(m)));
+  planBoundsKeys = new Set(next.keys());
+  planBoundsNow = next;
+}
+// Linien in jeder Tagesspalte: liegen hinter den Terminen (Termine sind z-index 1)
+function boundLinesHTML() {
+  if (ui.tab !== "stundenplan") return "";
+  return [...planBoundsNow].map(([m, c]) => `<div class="bline${planBoundsFresh.has(m) ? " bnew" : ""}" style="top:${mpx(m - START_MIN)};color:${c}"></div>`).join("");
 }
 function axisHTML(offset = 50, dates = null) {
   const step = planStepMin();
   // Beschriftung nur so oft, dass zwischen zwei Zeiten mindestens ca. 14 px Platz bleiben
   const every = Math.max(1, Math.ceil(14 / (step * PX_PER_MIN)));
-  const bounds = state.settings.planBounds && dates ? axisBoundaryMins(dates) : new Map();
+  const bounds = dates ? planBoundsNow : new Map();
   const near = (m) => [...bounds.keys()].some((b) => Math.abs(b - m) * PX_PER_MIN < 12);
   let out = "";
   let i = 0;
@@ -563,8 +571,10 @@ function axisHTML(offset = 50, dates = null) {
     out += `<div class="axis-h${half ? " half" : ""}" style="top:${top}">${pad(Math.floor(m / 60))}:${pad(m % 60)}</div>`;
   }
   for (const [m, color] of bounds) {
+    // Linie bis zum linken Rand der Achse, die Zeit darüber (Hintergrund unterbricht die Linie)
+    out += `<div class="bline${planBoundsFresh.has(m) ? " bnew" : ""}" style="top:calc(${offset}px + ${mpx(m - START_MIN)});color:${color}"></div>`;
     const top = `calc(${offset}px + ${mpx(m - START_MIN)} - 6px)`;
-    out += `<div class="axis-b" style="top:${top}">${pad(Math.floor(m / 60))}:${pad(m % 60)}<i class="axis-sw" style="background:${color}"></i></div>`;
+    out += `<div class="axis-b${planBoundsFresh.has(m) ? " bnew" : ""}" style="top:${top}">${pad(Math.floor(m / 60))}:${pad(m % 60)}<i class="axis-sw" style="background:${color}"></i></div>`;
   }
   return out;
 }
@@ -776,7 +786,7 @@ function dayColumn(k, label, wide, today, noNav = false, chips = "") {
   return `<div class="daycol${wide ? " wide" : ""}">
     <div class="dayhead ${isToday ? "today" : ""}" data-act="${headAct}" data-d="${k}" style="${dayTintStyle(k)}">${label}</div>
     ${chips}
-    <div class="grid" data-date="${k}"${gridStyle}>${veil}${marks}${blocks}${now}</div></div>`;
+    <div class="grid" data-date="${k}"${gridStyle}>${veil}${marks}${boundLinesHTML()}${blocks}${now}</div></div>`;
 }
 
 function viewPlan() {
@@ -798,9 +808,10 @@ function viewPlan() {
     const dayTop = dayUntimed ? `<div class="plan-top-wrap${dayOpen ? " open" : ""}"><div class="plan-top"><div class="plan-topspacer"></div><div class="plan-stripwrap"><div class="plan-dchips">${dayChips || ""}</div></div></div></div>` : "";
     // Vorgeladene Tage, alle mit derselben Zeitachse
     applyDayRange(pagesDates());
+    setViewBounds([iso(d)]);
     const dayGroup = pagesGroup((k) => `<div class="plan-cols">${dayColumn(iso(addDays(d, k)), "", true, today, false, "")}</div>`);
     return `${planNavHTML(`KW ${kwOf(d)} · ${fmtD(d)}`, "day")}
-    <div class="${animCls}">${planLaid(`<div class="plan-screen dayview${planLinesCls()}${ui.planEdit ? " editing" : ""}" style="--grid-h:${mpx(END_MIN - START_MIN)};${stepStyle()}">${dayTop}<div class="plan-days" style="grid-template-columns:var(--axis-w, 28px) minmax(0,1fr);"><div>${dayCorner}</div><div class="plan-dwrap">${pagesGroup((k) => { const dk = addDays(d, k); return `<div class="plan-dheads" style="grid-template-columns:1fr;"><div class="dayhead${iso(dk) === iso(today) ? " today" : ""}" data-act="toweek" title="Zur Wochenansicht"><b class="daytitle">${WEEKDAYS_LONG[(dk.getDay() + 6) % 7]}</b><span class="dd">${pad(dk.getDate())}.${pad(dk.getMonth() + 1)}.</span></div></div>`; })}</div></div><div class="week day-week"><div class="plan-rows"><div class="axis" style="height:${mpx(END_MIN - START_MIN)}">${axisHTML(0, [iso(d)])}</div><div class="plan-track" style="height:${mpx(END_MIN - START_MIN)}">${dayGroup}</div>${boundLayerHTML([iso(d)])}</div></div></div>`)}</div>${emptyPlanHint()}${planFabHTML()}`;
+    <div class="${animCls}">${planLaid(`<div class="plan-screen dayview${planLinesCls()}${ui.planEdit ? " editing" : ""}" style="--grid-h:${mpx(END_MIN - START_MIN)};${stepStyle()}">${dayTop}<div class="plan-days" style="grid-template-columns:var(--axis-w, 28px) minmax(0,1fr);"><div>${dayCorner}</div><div class="plan-dwrap">${pagesGroup((k) => { const dk = addDays(d, k); return `<div class="plan-dheads" style="grid-template-columns:1fr;"><div class="dayhead${iso(dk) === iso(today) ? " today" : ""}" data-act="toweek" title="Zur Wochenansicht"><b class="daytitle">${WEEKDAYS_LONG[(dk.getDay() + 6) % 7]}</b><span class="dd">${pad(dk.getDate())}.${pad(dk.getMonth() + 1)}.</span></div></div>`; })}</div></div><div class="week day-week"><div class="plan-rows"><div class="axis" style="height:${mpx(END_MIN - START_MIN)}">${axisHTML(0, [iso(d)])}</div><div class="plan-track" style="height:${mpx(END_MIN - START_MIN)}">${dayGroup}</div></div></div></div>`)}</div>${emptyPlanHint()}${planFabHTML()}`;
   }
 
   const mon = addDays(mondayOf(today), ui.weekOffset * 7);
@@ -811,6 +822,7 @@ function viewPlan() {
 
   // Vorgeladene Wochen (links und rechts), alle mit derselben Zeitachse
   applyDayRange(pagesDates());
+  setViewBounds(weekDates.slice(0, dayCount));
   const colsGroup = pagesGroup((k) => `<div class="plan-cols">${weekColsHTML(addDays(mon, k * 7), dayCount, today)}</div>`);
   // Aufgaben-Streifen: steht oben und wischt mit den Wochen mit (Spalte für die Zeitachse daneben)
   // Nur die sichtbare Woche entscheidet: Knopf und Leiste gibt es nur, wenn hier Aufgaben ohne Uhrzeit stehen
@@ -825,7 +837,7 @@ function viewPlan() {
   // Oben fest: Wochentage, dann Aufgaben-Streifen. Nur das Raster darunter scrollt.
   const head = weekHeadHTML(mon, dayCount, today, compact, corner);
   // Zeitachse und Kopf stehen fest, nur die Modul-Spalten (plan-track) wischen
-  h += `<div class="${animCls}">${planLaid(`<div class="plan-screen${planLinesCls()}${ui.planDense ? " dense" : ""}${ui.planEdit ? " editing" : ""}" style="${stepStyle()}">${topHTML}${head}<div class="week${compact}"><div class="plan-rows"><div class="axis" style="height:${mpx(END_MIN - START_MIN)}">${axisHTML(0, weekDates.slice(0, dayCount))}</div><div class="plan-track" style="height:${mpx(END_MIN - START_MIN)}">${colsGroup}</div>${boundLayerHTML(weekDates.slice(0, dayCount))}</div></div></div>`)}</div>${emptyPlanHint()}`;
+  h += `<div class="${animCls}">${planLaid(`<div class="plan-screen${planLinesCls()}${ui.planDense ? " dense" : ""}${ui.planEdit ? " editing" : ""}" style="${stepStyle()}">${topHTML}${head}<div class="week${compact}"><div class="plan-rows"><div class="axis" style="height:${mpx(END_MIN - START_MIN)}">${axisHTML(0, weekDates.slice(0, dayCount))}</div><div class="plan-track" style="height:${mpx(END_MIN - START_MIN)}">${colsGroup}</div></div></div></div>`)}</div>${emptyPlanHint()}`;
   return h;
 }
 
