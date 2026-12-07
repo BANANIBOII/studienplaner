@@ -1042,21 +1042,28 @@ function lernblockSetzen(evId, v) {
 }
 
 // Notizmaske: angetippte Themen mit einer Antwort abhaken, ohne etwas zu schreiben
+// Sicherheit eines Themas setzen. Der Stand (offen/dran/fertig) bleibt, wie er ist.
+function setzeSicherheit(t, v) {
+  const sicher = { gut: "sicher", geht: "wackelig", noch: "ueben" }[v];
+  if (!t || !sicher) return null;
+  t.sicher = sicher;
+  delete t.nichtHeute; t.aufschub = 0;
+  t.zuletzt = iso(new Date());
+  return sicher;
+}
+// Notizfenster: das oben gewählte Thema bekommt die Sicherheit
 function notelernen(el) {
   const name = dec(el.dataset.m);
   const m = state.modules[name];
-  const picks = [...document.querySelectorAll('#modalRoot input[data-topicpick]:checked:not(:disabled)')];
-  if (!m || !picks.length) { showToast("Erst ein Thema antippen"); return; }
-  const v = el.dataset.v;
-  const heute = iso(new Date());
-  for (const c of picks) {
-    const t = topicOf(m, c.dataset.id);
-    if (!themaGelernt(t, v)) continue;
-    lernEinheit(name);
-    m.notes.push({ id: uid(), date: heute, done: `Gelernt (${GELERNT_TXT[v]}): ${t.title}`, todo: "", created: Date.now(), topicId: t.id });
-  }
+  const title = (document.querySelector('#modalRoot input[name="topic"]') || {}).value || "";
+  const t = m && m.topics.find((x) => x.title === title);
+  if (!t) { showToast("Erst oben ein Thema wählen"); return; }
+  const sicher = setzeSicherheit(t, el.dataset.v);
+  if (!sicher) return;
+  lernEinheit(name);
+  m.notes.push({ id: uid(), date: iso(new Date()), done: `Sicherheit: ${SICHER_TXT[sicher]} – ${t.title}`, todo: "", created: Date.now(), topicId: t.id });
   closeModal(); commit();
-  showToast(`✓ ${picks.length} ${picks.length === 1 ? "Thema" : "Themen"} · ${GELERNT_TXT[v]}`);
+  showToast(`✓ ${t.title} · ${SICHER_TXT[sicher]}`);
 }
 
 // Heute geplante Lernblöcke im Coach, mit Gelernt-Knopf

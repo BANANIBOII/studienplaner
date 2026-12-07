@@ -1185,13 +1185,12 @@ function openNoteModal(name, date, noteId, presetTopic) {
         <label class="muted">Behandelt / Themen</label>
         <textarea name="done" id="noteDone" class="autogrow" rows="3" placeholder="Schreib einfach los. Stichpunkte reichen. Oder tippe unten ein Thema an.">${esc(text)}</textarea>
         </details>
-        ${m.topics.length ? `<div class="tchips" aria-label="Themen übernehmen">${m.topics.map((t) => `<label class="tchip${topicComplete(m, t) ? " is-done" : ""}"><input type="checkbox" data-topicpick data-id="${t.id}" value="${esc(t.title)}" ${topicComplete(m, t) ? "checked disabled" : ""}><span>${esc(t.title)}</span></label>`).join("")}</div>
-        <div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0">
-          <button type="button" class="btn btn-sm" data-act="notelearn" data-v="gut" data-m="${enc(name)}">Gut gelernt</button>
-          <button type="button" class="btn ghost btn-sm" data-act="notelearn" data-v="geht" data-m="${enc(name)}">Geht so</button>
-          <button type="button" class="btn ghost btn-sm" data-act="notelearn" data-v="noch" data-m="${enc(name)}">Noch nicht</button>
-          <span class="muted" style="font-size:12px">für die angetippten Themen</span>
-        </div>` : ""}
+        <div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0;align-items:center">
+          <span class="muted" style="font-size:12px;flex-basis:100%">Oben ein Thema wählen, dann unten die Sicherheit festlegen.</span>
+          <button type="button" class="btn btn-sm" data-act="notelearn" data-v="gut" data-m="${enc(name)}">Sicher</button>
+          <button type="button" class="btn ghost btn-sm" data-act="notelearn" data-v="geht" data-m="${enc(name)}">Wackelig</button>
+          <button type="button" class="btn ghost btn-sm" data-act="notelearn" data-v="noch" data-m="${enc(name)}">Üben</button>
+        </div>
         <details class="note-split"${note && noteUnklar(note).length ? " open" : ""}><summary>Unklar / Klausurrelevant</summary>
         <label class="muted">Unklar / Klausurrelevant</label>
         <div class="unklar-list" id="unklarRows">${(note && noteUnklar(note).length ? noteUnklar(note) : [{ id: "", text: "", done: false }]).map((p) => unklarRowHTML(p.id, p.text, p.done)).join("")}</div>
