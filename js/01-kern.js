@@ -1304,7 +1304,7 @@ function syncTopbarClass() {
 }
 window.addEventListener("resize", syncTopbarClass);
 function renderNow() {
-  applyPendingSwipe();
+  const swipeDir = applyPendingSwipe();
   syncHistoryNav();
   requestAnimationFrame(fitEventNames);
   applyTheme();
@@ -1340,8 +1340,10 @@ function renderNow() {
   // Nur schreiben, wenn sich der Inhalt wirklich geändert hat: gleiche Ansicht bleibt unangetastet (Scroll, Fokus, Eingaben)
   const nextHtml = (ui.layEdit ? layBarHTML() : "") + (ui.planEdit && ui.tab === "stundenplan" ? planEditBarHTML() : "") + views[ui.tab]();
   if (tabChanged || appEl._html !== nextHtml) {
-    appEl.innerHTML = nextHtml;
+    // Nach dem Wischen bleiben die vorhandenen Seiten stehen, nur die neue Kante wird gebaut
+    if (tabChanged || !planShiftInto(appEl, nextHtml, swipeDir)) appEl.innerHTML = nextHtml;
     appEl._html = nextHtml;
+    appEl.dataset.planRange = START_MIN + "-" + END_MIN;
   }
   if (keepScroll != null) {
     const newWeek = appEl.querySelector(".plan-screen > .week");

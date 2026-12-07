@@ -145,12 +145,58 @@ function swipeRestPx() {
   const tr = document.querySelector(".plan-screen .plan-track");
   return tr ? -swipePage * swipePitch(tr) : 0;
 }
+// Gibt die Zahl der Seiten zurück, um die gewischt wurde (0 = nichts)
 function applyPendingSwipe() {
-  if (!swipePage) return;
+  if (!swipePage) return 0;
+  const s = swipePage;
   if (ui.view === "day") ui.dayDate = iso(addDays(parseIso(ui.dayDate), swipePage));
   else ui.weekOffset += swipePage;
   swipePage = 0;
   clearTimeout(swipeFlushTimer);
+  return s;
+}
+// Nach dem Wischen: die Seiten, die schon im Stundenplan stehen, werden weiterverwendet. Nur die neue Kante
+// wird gebaut, und die Gruppen springen ohne Zwischenbild an die neue Mitte. Sonst (Reiterwechsel,
+// Zeitbereich geändert, Struktur anders) wird ganz neu gezeichnet wie bisher.
+function planShiftInto(appEl, nextHtml, s) {
+  if (!s || Math.abs(s) !== 1 || ui.tab !== "stundenplan" || ui.layEdit || ui.planEdit) return false;
+  const oldRoot = appEl.querySelector(".plan-screen");
+  if (!oldRoot || appEl.dataset.planRange !== START_MIN + "-" + END_MIN) return false;
+  const tpl = document.createElement("template");
+  tpl.innerHTML = nextHtml;
+  const newRoot = tpl.content.querySelector(".plan-screen");
+  if (!newRoot || newRoot.classList.contains("dayview") !== oldRoot.classList.contains("dayview")) return false;
+  // Die Kopfzeile mit Woche/Datum steht außerhalb des Bereichs und wird einfach ersetzt
+  const oldNav = appEl.querySelector(".plan-nav"), newNav = tpl.content.querySelector(".plan-nav");
+  if (!oldNav || !newNav) return false;
+  const oldGroups = [...oldRoot.querySelectorAll(".plan-group")];
+  const newGroups = [...newRoot.querySelectorAll(".plan-group")];
+  if (!oldGroups.length || oldGroups.length !== newGroups.length) return false;
+  for (let i = 0; i < oldGroups.length; i++) {
+    const n = oldGroups[i].children.length;
+    if (!n || n !== newGroups[i].children.length) return false;
+  }
+  for (let i = 0; i < oldGroups.length; i++) {
+    const og = oldGroups[i], ng = newGroups[i];
+    const ok = [...og.children], nk = [...ng.children];
+    // Ohne Wischen geht die Mitte um eine Seite: links raus und rechts neu, oder umgekehrt
+    const kids = s > 0 ? [...ok.slice(1), nk[nk.length - 1]] : [nk[0], ...ok.slice(0, -1)];
+    og.replaceChildren(...kids);
+    og.style.transition = "none";
+    og.style.transform = "";
+    ng.replaceWith(og);
+  }
+  // Zeitachse und Linien passen zur neuen Ansicht: in allen Spalten erneuern
+  newRoot.querySelectorAll(".grid").forEach((gr) => {
+    gr.querySelectorAll(":scope > .bline").forEach((n) => n.remove());
+    gr.insertAdjacentHTML("afterbegin", boundLinesHTML());
+  });
+  oldRoot.replaceWith(newRoot);
+  oldNav.replaceWith(newNav);
+  // Die Gruppen waren eben noch verschoben: einmal Layout erzwingen, dann wieder mit Übergang
+  appEl.offsetWidth;
+  newRoot.querySelectorAll(".plan-group").forEach((g) => (g.style.transition = ""));
+  return true;
 }
 function scheduleSwipeFlush(delay = 380) {
   clearTimeout(swipeFlushTimer);
