@@ -27,7 +27,7 @@ document.addEventListener("pointerdown", (e) => {
       // Langes Drücken: Termin = Notiz-Popup, To-Do/Countdown = Bearbeiten (wie im Stundenplan)
       if (el0.classList.contains("ev")) {
         const ev = state.events.find((x) => x.id === el0.dataset.id);
-        if (ev) openNoteModal(ev.name, ev.date);
+        if (ev) openEventInfo(ev.id);
         return;
       }
       openTodoModal(el0.dataset.lp);
@@ -79,9 +79,9 @@ document.addEventListener("pointerdown", (e) => {
     pressStart = null;
     buzz(15);
     if (el.classList.contains("ev")) {
-      // Langes Drücken auf einen Termin = Notiz-Popup (im Bearbeitungsmodus stattdessen zum Verschieben)
+      // Langes Drücken auf einen Termin = Infos (im Bearbeitungsmodus stattdessen zum Verschieben)
       const ev = state.events.find((x) => x.id === el.dataset.id);
-      if (ev && !ui.planEdit) openNoteModal(ev.name, ev.date);
+      if (ev && !ui.planEdit) openEventInfo(ev.id);
     } else {
       const rect = el.getBoundingClientRect();
       let min = START_MIN + (y - rect.top) / PX_PER_MIN;

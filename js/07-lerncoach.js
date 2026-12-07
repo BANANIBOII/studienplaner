@@ -1051,7 +1051,18 @@ function setzeSicherheit(t, v) {
   t.zuletzt = iso(new Date());
   return sicher;
 }
-// Notizfenster: das oben gewählte Thema bekommt die Sicherheit
+// Hebt die Sicherheit des oben gewählten Themas hervor (Standard: Üben)
+function syncLernRow() {
+  const row = document.getElementById("lernRow");
+  if (!row) return;
+  const m = state.modules[dec(row.dataset.m)];
+  const title = (document.querySelector('#modalRoot input[name="topic"]') || {}).value || "";
+  const t = m && m.topics.find((x) => x.title === title);
+  const cur = t && t.sicher ? t.sicher : "ueben";
+  const key = { gut: "sicher", geht: "wackelig", noch: "ueben" };
+  row.querySelectorAll("[data-v]").forEach((b) => b.classList.toggle("ghost", key[b.dataset.v] !== cur));
+}
+// Notizfenster: das oben gewählte Thema bekommt die Sicherheit. Das Fenster bleibt offen.
 function notelernen(el) {
   const name = dec(el.dataset.m);
   const m = state.modules[name];
@@ -1061,8 +1072,14 @@ function notelernen(el) {
   const sicher = setzeSicherheit(t, el.dataset.v);
   if (!sicher) return;
   lernEinheit(name);
-  m.notes.push({ id: uid(), date: iso(new Date()), done: `Sicherheit: ${SICHER_TXT[sicher]} – ${t.title}`, todo: "", created: Date.now(), topicId: t.id });
-  closeModal(); commit();
+  const heute = iso(new Date());
+  const text = `Sicherheit: ${SICHER_TXT[sicher]} – ${t.title}`;
+  // Pro Thema und Tag nur ein Protokoll-Eintrag, der beim nächsten Tippen aktualisiert wird
+  const eintrag = m.notes.find((x) => x.date === heute && x.topicId === t.id && String(x.done || "").startsWith("Sicherheit:"));
+  if (eintrag) eintrag.done = text;
+  else m.notes.push({ id: uid(), date: heute, done: text, todo: "", created: Date.now(), topicId: t.id });
+  commit();
+  syncLernRow();
   showToast(`✓ ${t.title} · ${SICHER_TXT[sicher]}`);
 }
 

@@ -162,8 +162,7 @@ document.addEventListener("click", async (e) => {
       const ev = state.events.find((x) => x.id === id);
       if (!ev) break;
       hapt(8);
-      // Stundenplan: kurz tippen = Infos. Dashboard: Notiz-Popup.
-      if (ui.tab === "stundenplan" || ui.tab === "dashboard") { openEventInfo(ev.id); break; }
+      // Kurz tippen = Notiz (Stundenplan und Dashboard). Gedrückt halten = Infos.
       openNoteModal(ev.name, ev.date);
       break;
     }
@@ -535,6 +534,7 @@ document.addEventListener("click", async (e) => {
       form.querySelectorAll('[data-act="pickt"]').forEach((b) => b.classList.toggle("on", b === el));
       const nt = form.querySelector("[data-newtopic]");
       if (nt) { nt.style.display = el.dataset.val === "__new" ? "" : "none"; if (el.dataset.val === "__new") nt.focus(); }
+      syncLernRow();
       break;
     }
     case "modgo": ui.tab = "protokolle"; ui.modOpen = state.modules[m] ? m : null; ui.topicOpen = null; render(); window.scrollTo(0, 0); break;

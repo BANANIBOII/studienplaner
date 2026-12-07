@@ -1185,7 +1185,7 @@ function openNoteModal(name, date, noteId, presetTopic) {
         <label class="muted">Behandelt / Themen</label>
         <textarea name="done" id="noteDone" class="autogrow" rows="3" placeholder="Schreib einfach los. Stichpunkte reichen. Oder tippe unten ein Thema an.">${esc(text)}</textarea>
         </details>
-        <div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0;align-items:center">
+        <div class="row" id="lernRow" data-m="${enc(name)}" style="gap:6px;flex-wrap:wrap;margin:6px 0;align-items:center">
           <span class="muted" style="font-size:12px;flex-basis:100%">Oben ein Thema wählen, dann unten die Sicherheit festlegen.</span>
           <button type="button" class="btn ghost btn-sm" data-act="notelearn" data-v="gut" data-m="${enc(name)}">Sicher</button>
           <button type="button" class="btn ghost btn-sm" data-act="notelearn" data-v="geht" data-m="${enc(name)}">Wackelig</button>
@@ -1202,12 +1202,12 @@ function openNoteModal(name, date, noteId, presetTopic) {
           <button type="button" class="btn ghost btn-sm" data-act="notesplit">Aufteilen</button>
         </details>
         <button class="btn wide">${note ? "Ändern" : "Speichern"}</button>
-        <button class="btn ghost wide" name="quick" value="1">${note ? "Nur Themen übernehmen" : "Vorlesung besucht – kurz speichern"}</button>
       </form>
       ${hist.length ? `<h4 class="note-hist-title">Früher an diesem Tag</h4>` + hist.map((x) => noteBlock(name, x)).join("") : ""}
     </div>`);
   const ta = document.querySelector("#modalRoot textarea.autogrow");
   if (ta) growNoteBox(ta);
+  syncLernRow();
 }
 
 // Eine Zeile für „Unklar“: Text, Haken für erledigt, Entfernen
