@@ -1186,10 +1186,11 @@ function openNoteModal(name, date, noteId, presetTopic) {
         <textarea name="done" id="noteDone" class="autogrow" rows="3" placeholder="Schreib einfach los. Stichpunkte reichen. Oder tippe unten ein Thema an.">${esc(text)}</textarea>
         </details>
         <div class="row" id="lernRow" data-m="${enc(name)}" style="gap:6px;flex-wrap:wrap;margin:6px 0;align-items:center">
-          <span class="muted" style="font-size:12px;flex-basis:100%">Oben ein Thema wählen, dann unten die Sicherheit festlegen.</span>
-          <button type="button" class="btn ghost btn-sm" data-act="notelearn" data-v="gut" data-m="${enc(name)}">Sicher</button>
-          <button type="button" class="btn ghost btn-sm" data-act="notelearn" data-v="geht" data-m="${enc(name)}">Wackelig</button>
-          <button type="button" class="btn btn-sm" data-act="notelearn" data-v="noch" data-m="${enc(name)}">Üben</button>
+          <input type="hidden" name="sicher" value="">
+          <span class="muted" style="font-size:12px;flex-basis:100%">Oben ein Thema wählen, dann Sicherheit antippen. Übernommen wird mit Speichern / Ändern.</span>
+          <button type="button" class="btn ghost btn-sm" data-act="lernpick" data-v="gut">Sicher</button>
+          <button type="button" class="btn ghost btn-sm" data-act="lernpick" data-v="geht">Wackelig</button>
+          <button type="button" class="btn btn-sm" data-act="lernpick" data-v="noch">Üben</button>
         </div>
         <details class="note-split"${note && noteUnklar(note).length ? " open" : ""}><summary>Unklar / Klausurrelevant</summary>
         <label class="muted">Unklar / Klausurrelevant</label>

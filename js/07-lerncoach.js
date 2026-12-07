@@ -1051,36 +1051,23 @@ function setzeSicherheit(t, v) {
   t.zuletzt = iso(new Date());
   return sicher;
 }
-// Hebt die Sicherheit des oben gewählten Themas hervor (Standard: Üben)
+// Zeigt, was übernommen wird: der Knopfdruck (noch nicht gespeichert), sonst die aktuelle Sicherheit des Themas, sonst Üben
 function syncLernRow() {
   const row = document.getElementById("lernRow");
   if (!row) return;
   const m = state.modules[dec(row.dataset.m)];
   const title = (document.querySelector('#modalRoot input[name="topic"]') || {}).value || "";
   const t = m && m.topics.find((x) => x.title === title);
-  const cur = t && t.sicher ? t.sicher : "ueben";
+  const pick = (document.querySelector('#modalRoot input[name="sicher"]') || {}).value || "";
   const key = { gut: "sicher", geht: "wackelig", noch: "ueben" };
+  const cur = key[pick] || (t && t.sicher) || "ueben";
   row.querySelectorAll("[data-v]").forEach((b) => b.classList.toggle("ghost", key[b.dataset.v] !== cur));
 }
-// Notizfenster: das oben gewählte Thema bekommt die Sicherheit. Das Fenster bleibt offen.
-function notelernen(el) {
-  const name = dec(el.dataset.m);
-  const m = state.modules[name];
-  const title = (document.querySelector('#modalRoot input[name="topic"]') || {}).value || "";
-  const t = m && m.topics.find((x) => x.title === title);
-  if (!t) { showToast("Erst oben ein Thema wählen"); return; }
-  const sicher = setzeSicherheit(t, el.dataset.v);
-  if (!sicher) return;
-  lernEinheit(name);
-  const heute = iso(new Date());
-  const text = `Sicherheit: ${SICHER_TXT[sicher]} – ${t.title}`;
-  // Pro Thema und Tag nur ein Protokoll-Eintrag, der beim nächsten Tippen aktualisiert wird
-  const eintrag = m.notes.find((x) => x.date === heute && x.topicId === t.id && String(x.done || "").startsWith("Sicherheit:"));
-  if (eintrag) eintrag.done = text;
-  else m.notes.push({ id: uid(), date: heute, done: text, todo: "", created: Date.now(), topicId: t.id });
-  commit();
+// Knopfdruck nur vormerken; übernommen wird beim Speichern / Ändern
+function lernpick(el) {
+  const hid = document.querySelector('#modalRoot input[name="sicher"]');
+  if (hid) hid.value = el.dataset.v;
   syncLernRow();
-  showToast(`✓ ${t.title} · ${SICHER_TXT[sicher]}`);
 }
 
 // Heute geplante Lernblöcke im Coach, mit Gelernt-Knopf

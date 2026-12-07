@@ -287,7 +287,7 @@ document.addEventListener("click", async (e) => {
     case "tlearn": openLernModal(dec(el.dataset.m), id); break;
     case "lbgelernt": openLernblockModal(id); break;
     case "lbset": lernblockSetzen(id, el.dataset.v); break;
-    case "notelearn": notelernen(el); break;
+    case "lernpick": lernpick(el); break;
     case "tlearnset": setzeGelernt(dec(el.dataset.m), id, el.dataset.v); break;
     case "tspaeter": setzeSpaeter(dec(el.dataset.m), id); break;
     case "lbspaeter": lernblockSpaeter(id); break;
@@ -532,6 +532,8 @@ document.addEventListener("click", async (e) => {
       if (!hid) break;
       hid.value = el.dataset.val;
       form.querySelectorAll('[data-act="pickt"]').forEach((b) => b.classList.toggle("on", b === el));
+      // Neues Thema: die vorher angetippte Sicherheit gilt nicht mehr
+      const sic = form.querySelector('input[name="sicher"]'); if (sic) sic.value = "";
       const nt = form.querySelector("[data-newtopic]");
       if (nt) { nt.style.display = el.dataset.val === "__new" ? "" : "none"; if (el.dataset.val === "__new") nt.focus(); }
       syncLernRow();
@@ -1640,6 +1642,8 @@ document.addEventListener("submit", async (e) => {
         if (hit) topicId = hit.id;
         else { topicId = uid(); mod.topics.push({ id: topicId, title, stand: "offen" }); }
       }
+      // Sicherheit aus dem Knopf: erst jetzt beim Speichern / Ändern übernommen
+      if (data.sicher && topicId) setzeSicherheit(mod.topics.find((t) => t.id === topicId), data.sicher);
       // Unklar-Punkte aus dem Formular: geänderter Text gilt wieder als offen,
       // damit ein neuer Gedanke nicht unter einem alten Haken verschwindet.
       const unklarList = [...f.querySelectorAll("[data-unklar-row]")].map((row) => {
