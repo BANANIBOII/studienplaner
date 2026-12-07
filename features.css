@@ -762,6 +762,10 @@ body.swiping .plan-dwrap, body.swiping .plan-stripwrap {
 @keyframes aNew { from { opacity: 0; transform: translateX(-4px); } to { opacity: 1; transform: none; } }
 .bline.bnew { animation: bNew .4s cubic-bezier(.2,.8,.2,1) both; transform-origin: left center; }
 .axis-b.bnew { animation: aNew .4s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes bGone { from { opacity: .55; transform: none; } to { opacity: 0; transform: scaleX(.35); } }
+@keyframes aGone { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(-4px); } }
+.bline.bgone { animation: bGone .4s cubic-bezier(.2,.8,.2,1) both; transform-origin: left center; }
+.axis-b.bgone { animation: aGone .4s cubic-bezier(.2,.8,.2,1) both; }
 .plan-screen > .week { position: relative; }
 /* Tagesansicht: Kopf mit Wochentag und Aufgaben ohne Uhrzeit, fest über dem Raster */
 .plan-daytop { padding-left: var(--axis-w); display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }

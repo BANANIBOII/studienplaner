@@ -544,15 +544,20 @@ function axisBoundaryMins(dates) {
 // Grenzen der Ansicht: eine Menge für alle sichtbaren Tage, damit die Linien in jeder Spalte gleich liegen
 // und die ganze Breite füllen. Neue Zeiten blenden ein, bleibende Zeiten bleiben stehen.
 let planBoundsNow = new Map(), planBoundsKeys = new Set(), planBoundsFresh = new Set();
+// Linien, die gerade verschwinden: werden einmal ausgeblendet gezeichnet (statt hart zu fehlen)
+let planBoundsGone = new Map();
 function setViewBounds(dates) {
   const next = state.settings.planBounds ? axisBoundaryMins(dates) : new Map();
   planBoundsFresh = new Set([...next.keys()].filter((m) => !planBoundsKeys.has(m)));
+  planBoundsGone = new Map([...planBoundsNow].filter(([m]) => !next.has(m)));
   planBoundsKeys = new Set(next.keys());
   planBoundsNow = next;
 }
 // Linien in jeder Tagesspalte: liegen hinter den Terminen (Termine sind z-index 1)
 function boundLinesHTML() {
-  return [...planBoundsNow].map(([m, c]) => `<div class="bline${planBoundsFresh.has(m) ? " bnew" : ""}" style="top:${mpx(m - START_MIN)};color:${c}"></div>`).join("");
+  const live = [...planBoundsNow].map(([m, c]) => `<div class="bline${planBoundsFresh.has(m) ? " bnew" : ""}" style="top:${mpx(m - START_MIN)};color:${c}"></div>`);
+  const gone = [...planBoundsGone].map(([m, c]) => `<div class="bline bgone" style="top:${mpx(m - START_MIN)};color:${c}"></div>`);
+  return live.concat(gone).join("");
 }
 function axisHTML(offset = 50, dates = null) {
   const step = planStepMin();
@@ -576,6 +581,11 @@ function axisHTML(offset = 50, dates = null) {
     out += `<div class="bline${planBoundsFresh.has(m) ? " bnew" : ""}" style="top:calc(${offset}px + ${mpx(m - START_MIN)});color:${color}"></div>`;
     const top = `calc(${offset}px + ${mpx(m - START_MIN)} - 6px)`;
     out += `<div class="axis-b${planBoundsFresh.has(m) ? " bnew" : ""}" style="top:${top}">${pad(Math.floor(m / 60))}:${pad(m % 60)}<i class="axis-sw" style="background:${color}"></i></div>`;
+  }
+  for (const [m, color] of planBoundsGone) {
+    const top = `calc(${offset}px + ${mpx(m - START_MIN)} - 6px)`;
+    out += `<div class="bline bgone" style="top:calc(${offset}px + ${mpx(m - START_MIN)});color:${color}"></div>`;
+    out += `<div class="axis-b bgone" style="top:${top}">${pad(Math.floor(m / 60))}:${pad(m % 60)}<i class="axis-sw" style="background:${color}"></i></div>`;
   }
   return out;
 }
