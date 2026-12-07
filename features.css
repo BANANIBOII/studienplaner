@@ -751,7 +751,10 @@ button, .btn { min-height: 40px; }
 /* Tagesansicht: der Tag steht mittig auf 70 % der Breite, die Nachbartage sieht man links und rechts gedämpft */
 .plan-screen.dayview .plan-group { left: -195%; width: 490%; }
 .plan-screen.dayview .plan-group > .plan-cols:not(:nth-child(4)) { opacity: .45; }
-.plan-screen.dayview .plan-days .dayhead { margin: 0 15%; }
+.plan-screen.dayview .plan-dwrap > .plan-group { left: -195%; width: 490%; }
+.plan-screen.dayview .plan-group > .plan-dheads:not(:nth-child(4)) { opacity: .45; }
+/* Linien der Modulgrenzen laufen über die Achse bis zum linken Rand */
+.bline-ax { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid currentColor; opacity: .55; pointer-events: none; z-index: 0; }
 /* Tagesansicht: Kopf mit Wochentag und Aufgaben ohne Uhrzeit, fest über dem Raster */
 .plan-daytop { padding-left: var(--axis-w); display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
 

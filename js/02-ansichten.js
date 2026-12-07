@@ -522,15 +522,22 @@ const stepStyle = () => `--step-px:${mpx(planStepMin())};`;
 // Grenzen der Module: Beginn und Ende der Termine als Zeit an der Achse (nur mit Schalter im Menü).
 // Sie stehen fest in der Zeitachse, wischen also nicht mit den Wochen mit.
 function axisBoundaryMins(dates) {
-  const set = new Map();
+  const mods = new Map();
   for (const e of state.events) {
     if (!dates || !dates.includes(e.date)) continue;
     for (const v of [e.start, e.end]) {
       if (typeof v !== "number" || v < START_MIN || v > END_MIN) continue;
-      if (!set.has(v)) set.set(v, state.modules[e.name]?.color || "var(--accent)");
+      if (!mods.has(v)) mods.set(v, new Set());
+      mods.get(v).add(e.name);
     }
   }
-  return set;
+  // Modulfarbe nur, wenn zu dieser Zeit genau ein Modul ist. Sonst neutral (weiß).
+  const out = new Map();
+  for (const [m, names] of mods) {
+    const one = names.size === 1 ? state.modules[[...names][0]] : null;
+    out.set(m, one ? one.color : "var(--text)");
+  }
+  return out;
 }
 // Die Achse nimmt die Farben des Tages, der gerade zählt (Woche: heute, Tagesansicht: der gezeigte Tag).
 function boundLinesHTML(k) {
@@ -555,7 +562,8 @@ function axisHTML(offset = 50, dates = null) {
     out += `<div class="axis-h${half ? " half" : ""}" style="top:${top}">${pad(Math.floor(m / 60))}:${pad(m % 60)}</div>`;
   }
   for (const [m, color] of bounds) {
-    const top = `calc(${offset}px + ${mpx(m - START_MIN)} - 6px)`;
+    const top = `calc(${offset}px + ${mpx(m - START_MIN)} - 12px)`;
+    out += `<div class="bline-ax" style="top:calc(${offset}px + ${mpx(m - START_MIN)});color:${color}"></div>`;
     out += `<div class="axis-b" style="top:${top};color:${color}">${pad(Math.floor(m / 60))}:${pad(m % 60)}</div>`;
   }
   return out;
@@ -792,7 +800,7 @@ function viewPlan() {
     applyDayRange(pagesDates());
     const dayGroup = pagesGroup((k) => `<div class="plan-cols">${dayColumn(iso(addDays(d, k)), "", true, today, false, "")}</div>`);
     return `${planNavHTML(`KW ${kwOf(d)} · ${fmtD(d)}`, "day")}
-    <div class="${animCls}">${planLaid(`<div class="plan-screen dayview${planLinesCls()}${ui.planEdit ? " editing" : ""}" style="--grid-h:${mpx(END_MIN - START_MIN)};${stepStyle()}">${dayTop}<div class="plan-days" style="grid-template-columns:var(--axis-w, 28px) minmax(0,1fr);"><div>${dayCorner}</div><div class="dayhead${iso(d) === iso(today) ? " today" : ""}" data-act="toweek" title="Zur Wochenansicht"><b class="daytitle">${wd}</b><span class="dd">${pad(d.getDate())}.${pad(d.getMonth() + 1)}.</span></div></div><div class="week day-week"><div class="plan-rows"><div class="axis" style="height:${mpx(END_MIN - START_MIN)}">${axisHTML(0, [iso(d)])}</div><div class="plan-track" style="height:${mpx(END_MIN - START_MIN)}">${dayGroup}</div></div></div></div>`)}</div>${emptyPlanHint()}${planFabHTML()}`;
+    <div class="${animCls}">${planLaid(`<div class="plan-screen dayview${planLinesCls()}${ui.planEdit ? " editing" : ""}" style="--grid-h:${mpx(END_MIN - START_MIN)};${stepStyle()}">${dayTop}<div class="plan-days" style="grid-template-columns:var(--axis-w, 28px) minmax(0,1fr);"><div>${dayCorner}</div><div class="plan-dwrap">${pagesGroup((k) => { const dk = addDays(d, k); return `<div class="plan-dheads" style="grid-template-columns:1fr;"><div class="dayhead${iso(dk) === iso(today) ? " today" : ""}" data-act="toweek" title="Zur Wochenansicht"><b class="daytitle">${WEEKDAYS_LONG[(dk.getDay() + 6) % 7]}</b><span class="dd">${pad(dk.getDate())}.${pad(dk.getMonth() + 1)}.</span></div></div>`; })}</div></div><div class="week day-week"><div class="plan-rows"><div class="axis" style="height:${mpx(END_MIN - START_MIN)}">${axisHTML(0, [iso(d)])}</div><div class="plan-track" style="height:${mpx(END_MIN - START_MIN)}">${dayGroup}</div></div></div></div>`)}</div>${emptyPlanHint()}${planFabHTML()}`;
   }
 
   const mon = addDays(mondayOf(today), ui.weekOffset * 7);
