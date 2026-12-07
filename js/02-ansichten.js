@@ -563,8 +563,8 @@ function axisHTML(offset = 50, dates = null) {
     out += `<div class="axis-h${half ? " half" : ""}" style="top:${top}">${pad(Math.floor(m / 60))}:${pad(m % 60)}</div>`;
   }
   for (const [m, color] of bounds) {
-    const top = `calc(${offset}px + ${mpx(m - START_MIN)} - 16px)`;
-    out += `<div class="axis-b" style="top:${top};color:${color}">${pad(Math.floor(m / 60))}:${pad(m % 60)}</div>`;
+    const top = `calc(${offset}px + ${mpx(m - START_MIN)} - 6px)`;
+    out += `<div class="axis-b" style="top:${top}">${pad(Math.floor(m / 60))}:${pad(m % 60)}<i class="axis-sw" style="background:${color}"></i></div>`;
   }
   return out;
 }
