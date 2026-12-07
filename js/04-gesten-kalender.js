@@ -138,10 +138,12 @@ function safeRender() {
   touchDown = e.touches.length;
   if (n !== "touchstart") lastTouchEnd = Date.now();
 }, { passive: true, capture: true }));
+// Eine Seite wischt so weit: in der Tagesansicht ist ein Tag 70 % der Breite (Nachbarn sind angeschnitten)
+function swipePitch(tr) { return tr.offsetWidth * (tr.closest(".dayview") ? 0.7 : 1); }
 function swipeRestPx() {
   if (!swipePage) return 0;
   const tr = document.querySelector(".plan-screen .plan-track");
-  return tr ? -swipePage * tr.offsetWidth : 0;
+  return tr ? -swipePage * swipePitch(tr) : 0;
 }
 function applyPendingSwipe() {
   if (!swipePage) return;
@@ -224,7 +226,7 @@ document.addEventListener("touchend", () => {
   if (sw.raf) cancelAnimationFrame(sw.raf);
   const app = document.getElementById("app");
   if (!sw.mode || longFired) { resetSwipeTrack(app); return; }
-  const W = sw.track.offsetWidth;
+  const W = swipePitch(sw.track);
   const rel = sw.base + sw.dx + swipePage * W;         // Abstand von der aktuellen Ruheseite
   const quick = Date.now() - sw.t < 300 && Math.abs(sw.dx) > W * SWIPE_FLICK;
   const commit = Math.abs(rel) > W * SWIPE_FRAC || quick;

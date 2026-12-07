@@ -748,6 +748,10 @@ button, .btn { min-height: 40px; }
 .plan-group > .plan-cols { flex: 0 0 calc(100% / 7); min-width: 0; position: relative; display: flex; align-items: flex-start; }
 .plan-cols > .daycol { flex: 1 1 0; min-width: 0; }
 .plan-group > .allday-strip.plan-strip { flex: 0 0 calc(100% / 7); min-width: 0; height: 52px; margin: 0; display: grid; gap: 0; overflow-y: auto; align-content: start; }
+/* Tagesansicht: der Tag steht mittig auf 70 % der Breite, die Nachbartage sieht man links und rechts gedämpft */
+.plan-screen.dayview .plan-group { left: -195%; width: 490%; }
+.plan-screen.dayview .plan-group > .plan-cols:not(:nth-child(4)) { opacity: .45; }
+.plan-screen.dayview .plan-days .dayhead { margin: 0 15%; }
 /* Tagesansicht: Kopf mit Wochentag und Aufgaben ohne Uhrzeit, fest über dem Raster */
 .plan-daytop { padding-left: var(--axis-w); display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
 
