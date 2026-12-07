@@ -532,11 +532,16 @@ function axisBoundaryMins(dates) {
   }
   return set;
 }
+// Die Achse nimmt die Farben des Tages, der gerade zählt (Woche: heute, Tagesansicht: der gezeigte Tag).
+function boundLinesHTML(k) {
+  if (!state.settings.planBounds || ui.tab !== "stundenplan") return "";
+  return [...axisBoundaryMins([k])].map(([m, c]) => `<div class="bline" style="top:${mpx(m - START_MIN)};color:${c}"></div>`).join("");
+}
 function axisHTML(offset = 50, dates = null) {
   const step = planStepMin();
   // Beschriftung nur so oft, dass zwischen zwei Zeiten mindestens ca. 14 px Platz bleiben
   const every = Math.max(1, Math.ceil(14 / (step * PX_PER_MIN)));
-  const bounds = state.settings.planBounds ? axisBoundaryMins(dates) : new Map();
+  const bounds = state.settings.planBounds && dates ? axisBoundaryMins(dates) : new Map();
   const near = (m) => [...bounds.keys()].some((b) => Math.abs(b - m) * PX_PER_MIN < 12);
   let out = "";
   let i = 0;
@@ -763,7 +768,7 @@ function dayColumn(k, label, wide, today, noNav = false, chips = "") {
   return `<div class="daycol${wide ? " wide" : ""}">
     <div class="dayhead ${isToday ? "today" : ""}" data-act="${headAct}" data-d="${k}" style="${dayTintStyle(k)}">${label}</div>
     ${chips}
-    <div class="grid" data-date="${k}"${gridStyle}>${veil}${marks}${blocks}${now}</div></div>`;
+    <div class="grid" data-date="${k}"${gridStyle}>${veil}${marks}${boundLinesHTML(k)}${blocks}${now}</div></div>`;
 }
 
 function viewPlan() {
@@ -787,7 +792,7 @@ function viewPlan() {
     applyDayRange(pagesDates());
     const dayGroup = pagesGroup((k) => `<div class="plan-cols">${dayColumn(iso(addDays(d, k)), "", true, today, false, "")}</div>`);
     return `${planNavHTML(`KW ${kwOf(d)} · ${fmtD(d)}`, "day")}
-    <div class="${animCls}">${planLaid(`<div class="plan-screen${planLinesCls()}${ui.planEdit ? " editing" : ""}" style="--grid-h:${mpx(END_MIN - START_MIN)};${stepStyle()}">${dayTop}<div class="plan-days" style="grid-template-columns:var(--axis-w, 28px) minmax(0,1fr);"><div>${dayCorner}</div><div class="dayhead${iso(d) === iso(today) ? " today" : ""}" data-act="toweek" title="Zur Wochenansicht"><b class="daytitle">${wd}</b><span class="dd">${pad(d.getDate())}.${pad(d.getMonth() + 1)}.</span></div></div><div class="week day-week"><div class="plan-rows"><div class="axis" style="height:${mpx(END_MIN - START_MIN)}">${axisHTML(0, pagesDates())}</div><div class="plan-track" style="height:${mpx(END_MIN - START_MIN)}">${dayGroup}</div></div></div></div>`)}</div>${emptyPlanHint()}${planFabHTML()}`;
+    <div class="${animCls}">${planLaid(`<div class="plan-screen${planLinesCls()}${ui.planEdit ? " editing" : ""}" style="--grid-h:${mpx(END_MIN - START_MIN)};${stepStyle()}">${dayTop}<div class="plan-days" style="grid-template-columns:var(--axis-w, 28px) minmax(0,1fr);"><div>${dayCorner}</div><div class="dayhead${iso(d) === iso(today) ? " today" : ""}" data-act="toweek" title="Zur Wochenansicht"><b class="daytitle">${wd}</b><span class="dd">${pad(d.getDate())}.${pad(d.getMonth() + 1)}.</span></div></div><div class="week day-week"><div class="plan-rows"><div class="axis" style="height:${mpx(END_MIN - START_MIN)}">${axisHTML(0, [iso(d)])}</div><div class="plan-track" style="height:${mpx(END_MIN - START_MIN)}">${dayGroup}</div></div></div></div>`)}</div>${emptyPlanHint()}${planFabHTML()}`;
   }
 
   const mon = addDays(mondayOf(today), ui.weekOffset * 7);
@@ -812,7 +817,7 @@ function viewPlan() {
   // Oben fest: Wochentage, dann Aufgaben-Streifen. Nur das Raster darunter scrollt.
   const head = weekHeadHTML(mon, dayCount, today, compact, corner);
   // Zeitachse und Kopf stehen fest, nur die Modul-Spalten (plan-track) wischen
-  h += `<div class="${animCls}">${planLaid(`<div class="plan-screen${planLinesCls()}${ui.planDense ? " dense" : ""}${ui.planEdit ? " editing" : ""}" style="${stepStyle()}">${topHTML}${head}<div class="week${compact}"><div class="plan-rows"><div class="axis" style="height:${mpx(END_MIN - START_MIN)}">${axisHTML(0, pagesDates())}</div><div class="plan-track" style="height:${mpx(END_MIN - START_MIN)}">${colsGroup}</div></div></div></div>`)}</div>${emptyPlanHint()}`;
+  h += `<div class="${animCls}">${planLaid(`<div class="plan-screen${planLinesCls()}${ui.planDense ? " dense" : ""}${ui.planEdit ? " editing" : ""}" style="${stepStyle()}">${topHTML}${head}<div class="week${compact}"><div class="plan-rows"><div class="axis" style="height:${mpx(END_MIN - START_MIN)}">${axisHTML(0, [iso(today)])}</div><div class="plan-track" style="height:${mpx(END_MIN - START_MIN)}">${colsGroup}</div></div></div></div>`)}</div>${emptyPlanHint()}`;
   return h;
 }
 

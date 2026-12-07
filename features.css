@@ -124,7 +124,8 @@
 
 /* Zeitachse: halbe Stunden kleiner und blasser */
 .axis-h.half { font-size: 9px; opacity: .6; }
-/* Grenzen der Module: fest in der Zeitachse, mit Farbstrich am Rand */
+/* Grenzen der Module: waagerechte Linie je Tag, fest in der Zeitachse beschriftet */
+.bline { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid currentColor; opacity: .55; pointer-events: none; z-index: 0; }
 .axis-b { position: absolute; left: 0; font-size: 10px; line-height: 12px; font-weight: 700; white-space: nowrap; padding-left: 3px; border-left: 2px solid currentColor; pointer-events: none; }
 
 /* Dashboard-Stundenplan: Kopf mit Datum */
