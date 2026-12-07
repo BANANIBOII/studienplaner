@@ -380,9 +380,11 @@ function todayPlanHTML() {
   PX_PER_MIN = HOUR_PX / 60;
   PLAN_OVERRIDE = { ...state.settings.plan, grid: dash.grid || "", now: dash.now || "" };
   try {
+    // Modulgrenzen wie im Stundenplan, nur für heute und mit dem Zeitraum des Ausschnitts
+    setViewBounds([today]);
     const label = `<b>${WEEKDAYS_LONG[(day.getDay() + 6) % 7]}</b><small>${fmtD(day)}</small>`;
     return `<div class="week excerpt" style="--hour-px:${HOUR_PX}px">
-      <div class="axis" style="height:${50 + gridHeight()}px">${axisHTML()}</div>
+      <div class="axis" style="height:${50 + gridHeight()}px">${axisHTML(50, [today])}</div>
       ${dayColumn(today, label, false, now, true)}
     </div>`;
   } finally {
@@ -543,14 +545,13 @@ function axisBoundaryMins(dates) {
 // und die ganze Breite füllen. Neue Zeiten blenden ein, bleibende Zeiten bleiben stehen.
 let planBoundsNow = new Map(), planBoundsKeys = new Set(), planBoundsFresh = new Set();
 function setViewBounds(dates) {
-  const next = state.settings.planBounds && ui.tab === "stundenplan" ? axisBoundaryMins(dates) : new Map();
+  const next = state.settings.planBounds ? axisBoundaryMins(dates) : new Map();
   planBoundsFresh = new Set([...next.keys()].filter((m) => !planBoundsKeys.has(m)));
   planBoundsKeys = new Set(next.keys());
   planBoundsNow = next;
 }
 // Linien in jeder Tagesspalte: liegen hinter den Terminen (Termine sind z-index 1)
 function boundLinesHTML() {
-  if (ui.tab !== "stundenplan") return "";
   return [...planBoundsNow].map(([m, c]) => `<div class="bline${planBoundsFresh.has(m) ? " bnew" : ""}" style="top:${mpx(m - START_MIN)};color:${c}"></div>`).join("");
 }
 function axisHTML(offset = 50, dates = null) {
