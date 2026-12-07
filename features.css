@@ -723,7 +723,8 @@ button, .btn { min-height: 40px; }
 .plan-screen { --axis-w: 28px; }
 @media (min-width: 800px) { .plan-screen { --axis-w: 36px; } }
 .plan-screen > .week { display: block; overflow-x: hidden; }
-.plan-rows { display: flex; align-items: flex-start; }
+.plan-rows { display: flex; align-items: flex-start; position: relative; }
+.plan-track .ev { z-index: 1; }
 .plan-rows > .axis { flex: none; width: var(--axis-w); position: relative; border-right: 0; }
 .plan-track { position: relative; flex: 1 1 auto; min-width: 0; overflow: hidden; }
 .plan-cols { position: relative; display: flex; align-items: flex-start; }
@@ -750,10 +751,10 @@ button, .btn { min-height: 40px; }
 .plan-group > .allday-strip.plan-strip { flex: 0 0 calc(100% / 7); min-width: 0; height: 52px; margin: 0; display: grid; gap: 0; overflow-y: auto; align-content: start; }
 /* Tagesansicht: der Tag steht mittig auf 70 % der Breite, die Nachbartage sieht man links und rechts gedämpft */
 .plan-screen.dayview .plan-group { left: -195%; width: 490%; }
-.plan-screen.dayview .plan-group > .plan-cols:not(:nth-child(4))::after { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, .35); pointer-events: none; z-index: 5; }
-.plan-screen.dayview .plan-dwrap > .plan-group { left: -195%; width: 490%; }
-.plan-screen.dayview .plan-group > .plan-dheads { position: relative; }
-.plan-screen.dayview .plan-group > .plan-dheads:not(:nth-child(4))::after { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, .35); pointer-events: none; z-index: 5; }
+.plan-screen.dayview .plan-track::after, .plan-screen.dayview .plan-dwrap::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 5;
+  background: linear-gradient(to right, rgba(0,0,0,.4) 0%, rgba(0,0,0,.4) 6%, transparent 15%, transparent 85%, rgba(0,0,0,.4) 94%, rgba(0,0,0,.4) 100%);
+}
 /* Linien der Modulgrenzen laufen über die Achse bis zum linken Rand */
 .bline-layer { position: absolute; left: 0; right: 0; top: 0; height: 0; pointer-events: none; z-index: 0; }
 .bline { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid currentColor; opacity: .55; }
