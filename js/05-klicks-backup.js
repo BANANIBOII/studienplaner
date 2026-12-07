@@ -992,6 +992,11 @@ document.addEventListener("change", async (e) => {
     commit();
     return;
   }
+  if (t.dataset.change === "planbounds") {
+    state.settings.planBounds = t.checked;
+    commit();
+    return;
+  }
   if (t.hasAttribute && t.hasAttribute("data-plan-zoom")) {
     state.settings.zoomY = Number(t.value) / 100;
     commit();

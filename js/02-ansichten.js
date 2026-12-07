@@ -519,18 +519,39 @@ function marksHTML() {
   return out;
 }
 const stepStyle = () => `--step-px:${mpx(planStepMin())};`;
-function axisHTML(offset = 50) {
+// Grenzen der Module: Beginn und Ende der Termine als Zeit an der Achse (nur mit Schalter im Menü).
+// Sie stehen fest in der Zeitachse, wischen also nicht mit den Wochen mit.
+function axisBoundaryMins(dates) {
+  const set = new Map();
+  for (const e of state.events) {
+    if (!dates || !dates.includes(e.date)) continue;
+    for (const v of [e.start, e.end]) {
+      if (typeof v !== "number" || v < START_MIN || v > END_MIN) continue;
+      if (!set.has(v)) set.set(v, state.modules[e.name]?.color || "var(--accent)");
+    }
+  }
+  return set;
+}
+function axisHTML(offset = 50, dates = null) {
   const step = planStepMin();
   // Beschriftung nur so oft, dass zwischen zwei Zeiten mindestens ca. 14 px Platz bleiben
   const every = Math.max(1, Math.ceil(14 / (step * PX_PER_MIN)));
+  const bounds = state.settings.planBounds ? axisBoundaryMins(dates) : new Map();
+  const near = (m) => [...bounds.keys()].some((b) => Math.abs(b - m) * PX_PER_MIN < 12);
   let out = "";
   let i = 0;
   // Beschriftung zu vollen Zeiten (z. B. 08:00, 08:45): erster Punkt ist die nächste volle Einheit nach Beginn
   for (let m = Math.ceil(START_MIN / step) * step; m <= END_MIN; m += step, i++) {
     if (i % every) continue;
+    // Wo eine Modulgrenze steht, übernimmt sie die Beschriftung (kein Doppeltext)
+    if (bounds.size && near(m)) continue;
     const half = m % 60 !== 0;
     const top = `calc(${offset}px + ${mpx(m - START_MIN)} - ${half ? 4 : 8}px)`;
     out += `<div class="axis-h${half ? " half" : ""}" style="top:${top}">${pad(Math.floor(m / 60))}:${pad(m % 60)}</div>`;
+  }
+  for (const [m, color] of bounds) {
+    const top = `calc(${offset}px + ${mpx(m - START_MIN)} - 6px)`;
+    out += `<div class="axis-b" style="top:${top};color:${color}">${pad(Math.floor(m / 60))}:${pad(m % 60)}</div>`;
   }
   return out;
 }
@@ -766,7 +787,7 @@ function viewPlan() {
     applyDayRange(pagesDates());
     const dayGroup = pagesGroup((k) => `<div class="plan-cols">${dayColumn(iso(addDays(d, k)), "", true, today, false, "")}</div>`);
     return `${planNavHTML(`KW ${kwOf(d)} · ${fmtD(d)}`, "day")}
-    <div class="${animCls}">${planLaid(`<div class="plan-screen${planLinesCls()}${ui.planEdit ? " editing" : ""}" style="--grid-h:${mpx(END_MIN - START_MIN)};${stepStyle()}">${dayTop}<div class="plan-days" style="grid-template-columns:var(--axis-w, 28px) minmax(0,1fr);"><div>${dayCorner}</div><div class="dayhead${iso(d) === iso(today) ? " today" : ""}" data-act="toweek" title="Zur Wochenansicht"><b class="daytitle">${wd}</b><span class="dd">${pad(d.getDate())}.${pad(d.getMonth() + 1)}.</span></div></div><div class="week day-week"><div class="plan-rows"><div class="axis" style="height:${mpx(END_MIN - START_MIN)}">${axisHTML(0)}</div><div class="plan-track" style="height:${mpx(END_MIN - START_MIN)}">${dayGroup}</div></div></div></div>`)}</div>${emptyPlanHint()}${planFabHTML()}`;
+    <div class="${animCls}">${planLaid(`<div class="plan-screen${planLinesCls()}${ui.planEdit ? " editing" : ""}" style="--grid-h:${mpx(END_MIN - START_MIN)};${stepStyle()}">${dayTop}<div class="plan-days" style="grid-template-columns:var(--axis-w, 28px) minmax(0,1fr);"><div>${dayCorner}</div><div class="dayhead${iso(d) === iso(today) ? " today" : ""}" data-act="toweek" title="Zur Wochenansicht"><b class="daytitle">${wd}</b><span class="dd">${pad(d.getDate())}.${pad(d.getMonth() + 1)}.</span></div></div><div class="week day-week"><div class="plan-rows"><div class="axis" style="height:${mpx(END_MIN - START_MIN)}">${axisHTML(0, pagesDates())}</div><div class="plan-track" style="height:${mpx(END_MIN - START_MIN)}">${dayGroup}</div></div></div></div>`)}</div>${emptyPlanHint()}${planFabHTML()}`;
   }
 
   const mon = addDays(mondayOf(today), ui.weekOffset * 7);
@@ -791,7 +812,7 @@ function viewPlan() {
   // Oben fest: Wochentage, dann Aufgaben-Streifen. Nur das Raster darunter scrollt.
   const head = weekHeadHTML(mon, dayCount, today, compact, corner);
   // Zeitachse und Kopf stehen fest, nur die Modul-Spalten (plan-track) wischen
-  h += `<div class="${animCls}">${planLaid(`<div class="plan-screen${planLinesCls()}${ui.planDense ? " dense" : ""}${ui.planEdit ? " editing" : ""}" style="${stepStyle()}">${topHTML}${head}<div class="week${compact}"><div class="plan-rows"><div class="axis" style="height:${mpx(END_MIN - START_MIN)}">${axisHTML(0)}</div><div class="plan-track" style="height:${mpx(END_MIN - START_MIN)}">${colsGroup}</div></div></div></div>`)}</div>${emptyPlanHint()}`;
+  h += `<div class="${animCls}">${planLaid(`<div class="plan-screen${planLinesCls()}${ui.planDense ? " dense" : ""}${ui.planEdit ? " editing" : ""}" style="${stepStyle()}">${topHTML}${head}<div class="week${compact}"><div class="plan-rows"><div class="axis" style="height:${mpx(END_MIN - START_MIN)}">${axisHTML(0, pagesDates())}</div><div class="plan-track" style="height:${mpx(END_MIN - START_MIN)}">${colsGroup}</div></div></div></div>`)}</div>${emptyPlanHint()}`;
   return h;
 }
 
@@ -847,6 +868,7 @@ function openPlanMenu() {
     <label class="pm-row"><span>Zeitachse an Vorlesungen anpassen</span><input type="checkbox" data-change="autorange" ${s.autoRange ? "checked" : ""}></label>
     <label class="pm-row"><span>Abstand der Zeitachse</span><select data-plan-step>${PLAN_STEPS.map((v) => `<option value="${v}" ${v === planStepMin() ? "selected" : ""}>${v === 60 ? "1 Std" : `${v} Min`}</option>`).join("")}</select></label>
     <label class="pm-row"><span>Waagerechte Linien in gleichem Abstand</span><input type="checkbox" data-change="planlines" ${s.planLines ? "checked" : ""}></label>
+    <label class="pm-row"><span>Grenzen der Module an der Zeitachse</span><input type="checkbox" data-change="planbounds" ${s.planBounds ? "checked" : ""}></label>
     <label class="pm-row"><span>Höhe: ${zoomPct} %</span><input type="range" min="50" max="200" step="5" value="${zoomPct}" data-plan-zoom></label>
     <p class="muted pm-hint">Zoomen geht auch mit zwei Fingern.</p>
 
