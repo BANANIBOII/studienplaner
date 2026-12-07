@@ -1146,9 +1146,17 @@ function appAlert(text) {
     <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-act="mclose">OK</button></div>`);
 }
 
-function openNoteModal(name, date, noteId, presetTopic) {
+function openNoteModal(name, date, noteId, presetTopic, forceNew) {
   modalTintName = name;
   const m = ensureModule(name);
+  const dayKey0 = date || iso(new Date());
+  // Pro Modul und Tag nur eine Notiz, außer es geht um ein anderes Thema:
+  // Tippen öffnet die vorhandene Notiz zum Bearbeiten. „+ Eintrag“ (forceNew) legt eine neue an.
+  if (!noteId && !forceNew) {
+    const sameDay = m.notes.filter((x) => x.date === dayKey0).sort((a, b) => (b.created || 0) - (a.created || 0));
+    const pick = presetTopic ? sameDay.find((x) => x.topicId === presetTopic) : sameDay[0];
+    if (pick) noteId = pick.id;
+  }
   const note = noteId ? m.notes.find((x) => x.id === noteId) : null;
   const dayKey = date || (note ? note.date : iso(new Date()));
   const selTopic = note ? note.topicId : presetTopic;
@@ -1204,6 +1212,7 @@ function openNoteModal(name, date, noteId, presetTopic) {
         </details>
         <button class="btn wide">${note ? "Ändern" : "Speichern"}</button>
       </form>
+      ${note ? `<button type="button" class="btn ghost wide" data-act="notenew" data-m="${enc(name)}" data-day="${dayKey}" style="margin-top:6px">+ Neue Notiz an diesem Tag</button>` : ""}
       ${hist.length ? `<h4 class="note-hist-title">Früher an diesem Tag</h4>` + hist.map((x) => noteBlock(name, x)).join("") : ""}
     </div>`);
   const ta = document.querySelector("#modalRoot textarea.autogrow");

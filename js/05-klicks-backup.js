@@ -657,7 +657,8 @@ document.addEventListener("click", async (e) => {
       ui.topicOpen = null;
       commit(); break;
     }
-    case "nnew": openNoteModal(m, iso(new Date())); break;
+    case "nnew": openNoteModal(m, iso(new Date()), null, null, true); break;
+    case "notenew": openNoteModal(m, el.dataset.day, null, null, true); break;
     case "nnewt": openNoteModal(m, iso(new Date()), null, el.dataset.t); break;
     case "nedit": openNoteModal(m, null, id); break;
     case "unklaradd": {
@@ -1630,6 +1631,13 @@ document.addEventListener("submit", async (e) => {
       if (!(data.done || "").trim() && !(data.topic || "").trim()) { showToast("Schreib etwas oder wähle ein Thema, bevor du speicherst"); break; }
       const mod = ensureModule(data.module);
       const title = (data.topic || "").trim();
+      // Neue Notiz: an demselben Tag gibt es zum selben Thema (oder ohne Thema) schon eine
+      if (!data.id) {
+        const hitT = title ? mod.topics.find((t) => t.title.toLowerCase() === title.toLowerCase()) : null;
+        const dup = title ? (!!hitT && mod.notes.some((x) => x.date === data.date && x.topicId === hitT.id))
+          : mod.notes.some((x) => x.date === data.date && !x.topicId);
+        if (dup) { showToast("Zu diesem Thema gibt es an dem Tag schon eine Notiz. Tippe sie an, um sie zu ändern."); break; }
+      }
       let topicId = "";
       // Beim Ändern einer Notiz: ist der neue Name nur ein Schreibfehler-Abstand zum bisherigen Thema, wird dieses umbenannt
       const editing = data.id ? mod.notes.find((x) => x.id === data.id) : null;
